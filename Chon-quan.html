@@ -1,0 +1,1354 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#163b35">
+<title>Chọn quán quanh bạn</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{--ink:#17332e;--muted:#61736c;--green:#176b54;--pale:#e5f3eb;--line:#dce5df;--paper:#fff;--bg:#f3f6f2;--shadow:0 8px 28px #193c3224}
+body{margin:0;color:var(--ink);background:var(--bg);font:15px/1.45 "Segoe UI",system-ui,sans-serif}
+button,input,select{font:inherit}button,a{touch-action:manipulation}button{cursor:pointer;color:inherit}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #48a78b;outline-offset:2px}
+.app{height:100dvh;min-height:480px;display:grid;grid-template-columns:360px minmax(0,1fr);overflow:hidden}
+.panel{background:var(--paper);display:flex;flex-direction:column;min-height:0;z-index:500;border-right:1px solid var(--line)}
+.panel-head{padding:22px 20px 15px;border-bottom:1px solid var(--line)}
+.panel-body{display:flex;flex-direction:column;flex:1;min-height:0}
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.brand-icon{width:38px;height:38px;border-radius:12px;background:var(--green);color:white;display:grid;place-items:center;font-size:22px}
+h1,h2,h3,p{margin:0}h1{font-size:23px;letter-spacing:-.8px;line-height:1.15}h2{font-size:19px}h3{font-size:16px}
+.muted{color:var(--muted);font-size:13px}.brand .muted{margin-top:3px}
+.section-label{font-weight:700;font-size:13px;margin:15px 0 8px}
+.purpose{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.purpose button,.chip,.control,.secondary{border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 7px;font-weight:600}
+.purpose button{display:flex;align-items:center;flex-direction:column;gap:4px;font-size:13px}
+.purpose button span{font-size:22px}
+button[aria-pressed="true"],.chip.active{background:var(--pale);border-color:var(--green);color:var(--green)}
+.filters{padding:0 20px 14px;border-bottom:1px solid var(--line)}
+.field{margin-top:12px;display:grid;gap:5px}.field label{font-size:13px;font-weight:650}
+select,input[type=number],input[type=text]{width:100%;border:1px solid var(--line);background:#fff;border-radius:9px;padding:9px 10px;color:var(--ink)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chip{font-size:12px;padding:7px 9px}
+.results{overflow:auto;min-height:0;flex:1;padding:15px 16px 24px}
+.result-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 4px 10px}
+.result-card{width:100%;text-align:left;background:white;border:1px solid var(--line);border-radius:13px;padding:12px;margin-bottom:8px;display:block}
+.result-card:hover,.result-card.selected{border-color:var(--green);background:#f4faf6}
+.card-title{font-size:15px;font-weight:750;line-height:1.3;margin-bottom:4px}
+.card-meta{font-size:12px;color:var(--muted)}.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.tag{font-size:11px;background:var(--pale);color:var(--green);padding:3px 7px;border-radius:20px}
+.map-wrap{position:relative;min-width:0;min-height:0;background:#e4ece7}
+#map{position:absolute;inset:0;z-index:0}
+.map-tools{position:absolute;top:14px;left:14px;z-index:410;display:flex;gap:7px;flex-wrap:wrap;max-width:calc(100% - 80px)}
+.control{box-shadow:var(--shadow);padding:10px 13px;border-color:#e0e7e1}
+.primary{border:0;background:var(--green);color:white;border-radius:10px;padding:10px 14px;font-weight:700}
+.radius-box{position:absolute;bottom:25px;left:14px;z-index:410;background:white;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:11px 14px;width:230px}
+.radius-line{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700}
+.radius-box input{width:100%;accent-color:var(--green);margin:7px 0 2px}
+.radius-box .muted{font-size:11px}
+.map-hint{position:absolute;top:67px;left:14px;z-index:410;background:#fff;border-radius:9px;padding:6px 10px;box-shadow:var(--shadow);font-size:12px;color:var(--muted);pointer-events:none}
+.pin{width:32px;height:32px;border:2px solid white;background:var(--green);border-radius:50% 50% 50% 5px;transform:rotate(-45deg);box-shadow:0 2px 6px #0004;display:grid;place-items:center}
+.pin span{transform:rotate(45deg);font-size:16px}.pin.chosen{background:#dd663c;scale:1.15}
+.center-pin{width:23px;height:23px;background:#2768e8;border:3px solid white;border-radius:50%;box-shadow:0 0 0 6px #2768e83b}
+.radius-handle{width:24px;height:24px;border:3px solid white;background:#2768e8;border-radius:50%;box-shadow:0 1px 7px #0005;cursor:ew-resize}
+.detail{position:absolute;z-index:420;right:14px;bottom:26px;width:min(350px,calc(100% - 28px));max-height:65%;overflow:auto;border-radius:16px;background:white;box-shadow:var(--shadow);border:1px solid var(--line);padding:16px}
+.detail[hidden],.notice[hidden]{display:none}.detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.close{border:0;background:var(--bg);border-radius:50%;width:30px;height:30px;flex:none;font-size:17px}
+.detail p{margin-top:7px}.detail-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.detail a{color:var(--green)}.detail a.primary{color:#fff;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}.detail-rating{font-weight:700;color:var(--green)}.detail-more{border-top:1px solid var(--line);margin-top:12px;padding-top:9px}.detail-more summary{cursor:pointer;font-weight:650;font-size:14px;color:var(--green)}.detail-more .secondary{margin-top:9px}.review{border-top:1px solid var(--line);padding:9px 0;font-size:13px}
+.notice{position:absolute;z-index:450;top:110px;left:14px;background:#fff8dd;border:1px solid #e6d49a;padding:9px 12px;border-radius:10px;max-width:320px;font-size:13px}
+.mobile-toggle{display:none}
+dialog{border:1px solid var(--line);border-radius:18px;padding:20px;color:var(--ink);width:min(430px,calc(100% - 24px));max-height:90dvh;overflow:auto;box-shadow:var(--shadow)}
+dialog::backdrop{background:#17332e66}
+.check-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:13px}
+.check-grid label{display:flex;align-items:center;gap:5px}
+.leaflet-control-attribution{font-size:10px}
+@media(max-width:760px){
+ .app{display:block;position:relative;height:100dvh;min-height:380px}
+ .map-wrap{height:100%;width:100%}
+ .panel{position:absolute;bottom:0;left:0;right:0;height:45%;max-height:70%;border:0;border-radius:18px 18px 0 0;box-shadow:var(--shadow);z-index:500}
+ .panel.collapsed{height:auto;max-height:none}
+ .panel.collapsed .panel-body{display:none}
+ .panel-head{padding:10px 15px;display:flex;align-items:center;justify-content:space-between}
+ .brand{margin:0}.brand-icon{width:30px;height:30px;font-size:17px}.brand h1{font-size:17px}.brand .muted{display:none}
+ .mobile-toggle{display:block;border:1px solid var(--line);border-radius:9px;background:#fff;padding:6px 9px}
+ .panel-body{overflow:auto;min-height:0;display:flex;flex-direction:column}
+ .filters{padding:0 14px 12px}.results{overflow:visible;flex:none;padding:12px 14px}
+ .purpose button{flex-direction:row;justify-content:center;padding:8px 4px}.purpose button span{font-size:16px}
+ .radius-box{bottom:calc(45% + 10px);left:8px;width:180px;padding:7px 10px}
+ .app:has(.panel.collapsed) .radius-box{bottom:62px}
+ .detail{bottom:56px;right:8px;max-height:55%;width:calc(100% - 16px);z-index:520}
+ .map-tools{top:8px;left:8px}.map-hint{top:56px;left:8px}
+}
+</style>
+</head>
+<body>
+<main class="app">
+ <aside class="panel" id="panel">
+  <div class="panel-head">
+   <div class="brand"><div class="brand-icon">⌖</div><div><h1>Chọn quán quanh bạn</h1><p class="muted">Khám phá trực tiếp trên bản đồ</p></div></div>
+   <button class="mobile-toggle" id="panelToggle" aria-expanded="true">Thu gọn</button>
+  </div>
+  <div class="panel-body">
+   <div class="filters">
+    <div class="section-label">Bạn muốn làm gì?</div>
+    <div class="purpose" id="purposes">
+     <button data-purpose="food" aria-pressed="true"><span>🍜</span>Đi ăn</button>
+     <button data-purpose="coffee" aria-pressed="false"><span>☕</span>Cà phê / Đi học</button>
+    </div>
+    <div class="field" id="foodField"><label for="foodType">Món ăn</label><select id="foodType"></select></div>
+    <div class="field"><label for="sortOrder">Sắp xếp quán</label><select id="sortOrder"><option value="nearest">Gần nhất</option><option value="rating">Đánh giá cao nhất</option></select></div>
+    <div class="field"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="openOnly"> Chỉ hiện quán đang mở</label><p class="muted" style="margin-top:4px">Theo giờ tham khảo, giờ Việt Nam.</p></div>
+    <div id="amenityField" hidden><div class="section-label">Tiện ích cần có</div><div class="chips" id="amenities"></div><p class="muted" style="margin-top:6px">Chỉ chọn tiện ích đã được ghi nhận trong dữ liệu.</p></div>
+   </div>
+   <div class="results">
+    <div class="result-head"><h2 id="resultTitle">Quán trong vùng</h2><span class="muted" id="count"></span></div>
+    <button class="secondary" id="addPlace" style="width:100%;margin-bottom:10px">＋ Thêm quán tại vị trí chọn</button>
+    <div id="results"></div>
+   </div>
+  </div>
+ </aside>
+ <section class="map-wrap" aria-label="Bản đồ địa điểm">
+  <div id="map"></div>
+  <div class="map-tools"><button class="control" id="gps">◎ Dùng GPS</button><button class="control" id="recenter">⌖ Về vị trí chọn</button></div>
+  <div class="map-hint">Chạm bản đồ để chọn vị trí · Kéo chấm xanh để đổi vị trí</div>
+  <div class="radius-box">
+   <div class="radius-line"><span>Bán kính quét</span><strong id="radiusText">1,5 km</strong></div>
+   <input id="radiusRange" aria-label="Bán kính quét" type="range" min="0.2" max="5" step="0.1" value="1.5">
+   <p class="muted">Kéo chấm trên viền tròn để thay đổi.</p>
+  </div>
+  <div class="notice" id="notice" hidden role="status"></div>
+  <div class="detail" id="detail" hidden></div>
+ </section>
+</main>
+<dialog id="editDialog">
+ <form id="editForm">
+  <div class="detail-head"><h2 id="editTitle">Thêm quán</h2><button type="button" class="close" id="cancelEdit" aria-label="Đóng">×</button></div>
+  <div class="field"><label for="editName">Tên quán</label><input id="editName" type="text" required></div>
+  <div class="field"><label for="editAddress">Địa chỉ</label><input id="editAddress" type="text" required></div>
+  <div class="field"><label for="editType">Loại quán</label><select id="editType"></select></div>
+  <div class="field"><label for="editPrice">Giá mỗi người (nghìn đồng, nếu biết)</label><input id="editPrice" type="number" min="0" max="10000"></div>
+  <div class="field"><label for="editHours">Giờ mở cửa</label><input id="editHours" type="text" placeholder="Ví dụ 07:00 – 22:00"></div>
+  <div class="field"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="editClosed"> Quán đã ngừng hoạt động</label></div>
+  <div class="section-label">Tiện ích đã xác nhận</div>
+  <div class="check-grid" id="editAmenities"></div>
+  <p class="muted" style="margin:12px 0">Thông tin bạn chỉnh sửa được lưu trên thiết bị này.</p>
+  <button class="primary" type="submit">Lưu thông tin</button>
+ </form>
+</dialog>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    const DEFAULT_RESTAURANTS = [
+      {
+        id: "r1",
+        name: "Cơm Tấm Tường Hân — Lê Thanh Nghị",
+        emoji: "🍛",
+        cuisine: "Cơm",
+        price: 48,
+        priceRange: "38k – 60k",
+        hours: "10:00 – 21:30",
+        rating: 4.6,
+        reviewCount: 642,
+        vibe: 3.8,
+        waitMins: 6,
+        dish: "Cơm tấm sườn nướng mật ong, bì chả trứng ốp la, canh rong biển",
+        address: "70 Lê Thanh Nghị, Bách Khoa, Hai Bà Trưng, Hà Nội",
+        lat: 21.0029,
+        lng: 105.8477,
+        pros: "Sườn ướp đậm vị nướng nóng, lên món cực nhanh cho SV kịp ca học chiều, có phòng điều hòa.",
+        note: "Khung 11h45 – 12h30 rất đông sinh viên Bách Khoa, đi nhóm trên 6 người nên lên tầng 2.",
+        meals: ["Trưa", "Tối"],
+        groups: ["Một mình", "Nhóm bạn", "Đồng nghiệp"],
+        amenities: ["Điều hòa", "Phục vụ nhanh", "Gửi xe thuận tiện"],
+        reviews: [
+          { user: "Minh Đức", badge: "SV K67 HUST", stars: 5, date: "3 ngày trước", comment: "Quán ruột sau giờ học ở giảng đường D3. Sườn mềm không bị khô, gọi 5 phút là có suất ăn ngay." },
+          { user: "Hoàng Yến", badge: "SV NEU", stars: 4, date: "2 tuần trước", comment: "Đồ ăn ngon đúng vị cơm tấm Sài Gòn, bác bảo vệ dắt xe nhiệt tình. Giờ trưa hơi ồn một chút." },
+          { user: "Tuấn Kiệt", badge: "Ăn một mình", stars: 5, date: "1 tháng trước", comment: "45k một đĩa sườn bì chả đầy đặn, có trà đá miễn phí, quá ổn so với mặt bằng Lê Thanh Nghị." }
+        ]
+      },
+      {
+        id: "r2",
+        name: "Miến Trộn & Bánh Đa Cua Ngõ 17 Tạ Quang Bửu",
+        emoji: "🍜",
+        cuisine: "Bún / Phở / Mì",
+        price: 35,
+        priceRange: "30k – 42k",
+        hours: "07:00 – 19:30",
+        rating: 4.5,
+        reviewCount: 490,
+        vibe: 3.1,
+        waitMins: 5,
+        dish: "Miến trộn mực giòn chả cá, bánh đa cua bò giò đầy đủ",
+        address: "Ngõ 17 Tạ Quang Bửu, Bách Khoa, Hai Bà Trưng, Hà Nội",
+        lat: 21.0049,
+        lng: 105.8461,
+        pros: "Ngay sát thư viện Tạ Quang Bửu, giá chuẩn sinh viên, bát đầy ắp topping.",
+        note: "Quán bình dân trong khu tập thể nên không có điều hòa, hợp ăn nhanh gọn buổi sáng và trưa.",
+        meals: ["Sáng", "Trưa", "Chiều"],
+        groups: ["Một mình", "Nhóm bạn"],
+        amenities: ["Phục vụ nhanh", "Gửi xe thuận tiện"],
+        reviews: [
+          { user: "Quốc Bảo", badge: "SV Cơ khí HUST", stars: 5, date: "5 ngày trước", comment: "Huyền thoại Bách Khoa! 35k bát miến trộn đầy ú ụ, thêm quả trứng chần là no tới chiều." },
+          { user: "Lan Hương", badge: "Khách quen", stars: 4, date: "3 tuần trước", comment: "Nước sốt trộn chua ngọt vừa miệng, cô chủ làm siêu nhanh tay. Mùa hè ngồi quạt hơi nóng nhẹ." }
+        ]
+      },
+      {
+        id: "r3",
+        name: "Bánh Mì Chảo Cột Điện Quán — Bạch Mai",
+        emoji: "🥖",
+        cuisine: "Ăn vặt",
+        price: 45,
+        priceRange: "35k – 55k",
+        hours: "08:00 – 22:00",
+        rating: 4.5,
+        reviewCount: 785,
+        vibe: 3.6,
+        waitMins: 8,
+        dish: "Chảo đầy đủ pate gan, trứng lòng đào, khoai tây nghiền, thịt xíu sốt tiêu đen",
+        address: "326 Bạch Mai, Hai Bà Trưng, Hà Nội",
+        lat: 21.0021,
+        lng: 105.8515,
+        pros: "Nước sốt sánh đậm chấm bánh mì nóng giòn cực cuốn, giá mềm cho học sinh sinh viên.",
+        note: "Vỉa hè để xe hơi hẹp vào tối cuối tuần, nhân viên sẽ hướng dẫn chỗ gửi xe ngay sát bên.",
+        meals: ["Sáng", "Trưa", "Chiều", "Tối"],
+        groups: ["Một mình", "Nhóm bạn", "Hẹn hò"],
+        amenities: ["Điều hòa", "Phục vụ nhanh"],
+        reviews: [
+          { user: "Thu Thảo", badge: "Đi cùng bạn", stars: 5, date: "1 tuần trước", comment: "Pate với sốt cà chua thịt băm ở đây đỉnh thật sự, gọi thêm sữa đậu nành tổng thiệt hại chưa tới 55k." },
+          { user: "Đức Anh", badge: "SV Xây Dựng", stars: 4, date: "1 tháng trước", comment: "Bánh mì lúc nào cũng nướng nóng giòn. Lên món nhanh, không gian tầng 2 mát mẻ." }
+        ]
+      },
+      {
+        id: "r4",
+        name: "Bún Đậu Mắm Tôm Cây Đa — Ngõ Tự Do",
+        emoji: "🥢",
+        cuisine: "Món Việt",
+        price: 42,
+        priceRange: "30k – 55k",
+        hours: "09:30 – 21:00",
+        rating: 4.4,
+        reviewCount: 410,
+        vibe: 3.2,
+        waitMins: 7,
+        dish: "Mẹt bún đậu thập cẩm đậu rán giòn, chả cốm, dồi sụn nướng, thịt chân giò",
+        address: "18 Ngõ Tự Do, Trần Đại Nghĩa, Hai Bà Trưng, Hà Nội",
+        lat: 20.9986,
+        lng: 105.8452,
+        pros: "Đậu rán tại chỗ nóng phồng, mắm tôm pha quất ớt dậy mùi, khu thiên đường ẩm thực SV Kinh Tế.",
+        note: "Quán bình dân đông đúc, ám mùi đồ chiên nhẹ nên không hợp hẹn hò sang chảnh.",
+        meals: ["Trưa", "Chiều", "Tối"],
+        groups: ["Một mình", "Nhóm bạn"],
+        amenities: ["Phục vụ nhanh", "Gửi xe thuận tiện", "Chỗ ngồi rộng / Đoàn đông"],
+        reviews: [
+          { user: "Hữu Thắng", badge: "SV NEU", stars: 5, date: "4 ngày trước", comment: "Mẹt đầy đủ 45k ăn no căng rốn, đậu rán giòn vỏ mềm ruột, xin thêm bún cô chủ cho miễn phí." },
+          { user: "Ngọc Mai", badge: "Đi nhóm 4 người", stars: 4, date: "2 tuần trước", comment: "Chả cốm với dồi sụn ngon, giá siêu hạt dẻ. Điểm trừ nhỏ là ngõ Tự Do giờ tan tầm hơi đông xe." }
+        ]
+      },
+      {
+        id: "r5",
+        name: "Nem Nướng Nha Trang Cô Lê — Trần Đại Nghĩa",
+        emoji: "🌯",
+        cuisine: "Món Việt",
+        price: 45,
+        priceRange: "35k – 55k",
+        hours: "10:00 – 22:00",
+        rating: 4.6,
+        reviewCount: 530,
+        vibe: 3.9,
+        waitMins: 7,
+        dish: "Mẹt nem nướng Nha Trang cuốn bánh tráng, ram giòn, xoài xanh sốt tương nếp",
+        address: "114 Trần Đại Nghĩa, Đồng Tâm, Hai Bà Trưng, Hà Nội",
+        lat: 21.0014,
+        lng: 105.8445,
+        pros: "Nước chấm tương thịt băm ấm nóng béo ngậy, rau sống rửa sạch và cho thêm thoải mái.",
+        note: "Buổi tối các cặp đôi và nhóm sinh viên ăn khá đông, nên ngồi tầng 2 thoáng hơn.",
+        meals: ["Trưa", "Chiều", "Tối"],
+        groups: ["Một mình", "Hẹn hò", "Nhóm bạn"],
+        amenities: ["Điều hòa", "Phục vụ nhanh", "Gửi xe thuận tiện"],
+        reviews: [
+          { user: "Phương Linh", badge: "Đi hẹn hò nhẹ", stars: 5, date: "6 ngày trước", comment: "Quán sạch sẽ sáng sủa, nước chấm đặc trưng rất hợp miệng, 2 người ăn 1 mẹt đôi + trà quất hết đúng 95k." },
+          { user: "Gia Huy", badge: "SV Bách Khoa", stars: 4, date: "3 tuần trước", comment: "Ram cuốn giòn rụm không bị ngấm dầu, nhân viên lễ phép nhanh nhẹn." }
+        ]
+      },
+      {
+        id: "r6",
+        name: "Lẩu Phan — Buffet Bò Úc Đào Duy Anh",
+        emoji: "🍲",
+        cuisine: "Nướng & Lẩu",
+        price: 189,
+        priceRange: "159k – 239k",
+        hours: "11:00 – 23:30",
+        rating: 4.5,
+        reviewCount: 1920,
+        vibe: 4.2,
+        waitMins: 12,
+        dish: "Buffet bò Úc không giới hạn, lẩu kim chi / lẩu Thái chua cay, gà chiên sốt hàn",
+        address: "7 Đào Duy Anh, Phương Liên, Đống Đa, Hà Nội",
+        lat: 21.0085,
+        lng: 105.8395,
+        pros: "Không gian cực rộng sức chứa lớn, ngay cạnh nút giao Giải Phóng – Hầm Kim Liên, rất hợp liên hoan CLB.",
+        note: "Không gian sôi động hơi ồn, nếu đi đoàn trên 10 người tối thứ 6 – CN nên đặt bàn trước.",
+        meals: ["Trưa", "Tối", "Khuya"],
+        groups: ["Nhóm bạn", "Gia đình", "Đồng nghiệp"],
+        amenities: ["Điều hòa", "Gửi xe thuận tiện", "Mở khuya", "Chỗ ngồi rộng / Đoàn đông"],
+        reviews: [
+          { user: "Đức Thắng", badge: "Trưởng ban CLB HUST", stars: 5, date: "1 tuần trước", comment: "Đưa 18 anh em CLB đi liên hoan sau sự kiện, chia đầu người chưa tới 190k mà ăn bò thả ga, bãi để xe rộng." },
+          { user: "Thanh Tùng", badge: "Đi nhóm bạn", stars: 4, date: "3 tuần trước", comment: "Nước lẩu Thái đậm đà, gọi thịt lên đều không bị om đơn. Quán đông nên nói chuyện hơi phải to tiếng." }
+        ]
+      },
+      {
+        id: "r7",
+        name: "Le Monde Steak — Bít Tết Kiểu Pháp Bà Triệu",
+        emoji: "🥩",
+        cuisine: "Món Âu",
+        price: 195,
+        priceRange: "150k – 250k",
+        hours: "11:00 – 22:00",
+        rating: 4.6,
+        reviewCount: 1140,
+        vibe: 4.7,
+        waitMins: 15,
+        dish: "Top Blade Steak sốt bơ Cafe de Paris, Mì Ý sốt kem nấm Truffle, bánh mì bơ tỏi",
+        address: "84 Bà Triệu, Hàng Bài, Hoàn Kiếm, Hà Nội",
+        lat: 21.0205,
+        lng: 105.8491,
+        pros: "Decor xanh trắng kiểu Pháp lãng mạn, nhạc nhẹ yên tĩnh, mức giá món Âu rất vừa ví sinh viên đi hẹn hò.",
+        note: "Nên chọn độ chín Medium để thịt mềm mọng nhất; gửi xe máy ở bên hông quán có vé miễn phí.",
+        meals: ["Trưa", "Tối"],
+        groups: ["Hẹn hò", "Gia đình", "Đồng nghiệp"],
+        amenities: ["Điều hòa", "Yên tĩnh", "Gửi xe thuận tiện"],
+        reviews: [
+          { user: "Hải Nam", badge: "Buổi hẹn đầu", stars: 5, date: "4 ngày trước", comment: "Không gian lịch sự yên tĩnh đúng chuẩn hẹn hò, bàn ngồi có khoảng cách riêng tư. Combo 2 người hết 380k rất ưng!" },
+          { user: "Khánh Vy", badge: "Cặp đôi", stars: 5, date: "2 tuần trước", comment: "Sốt bơ thảo mộc thơm béo, nhân viên chu đáo hỏi kỹ độ chín của thịt. Rất đáng tiền trong tầm giá 200k." }
+        ]
+      },
+      {
+        id: "r8",
+        name: "Pizza 4P's — Tràng Tiền",
+        emoji: "🍕",
+        cuisine: "Món Âu",
+        price: 330,
+        priceRange: "260k – 420k",
+        hours: "10:30 – 22:30",
+        rating: 4.9,
+        vibe: 5.0,
+        reviewCount: 3480,
+        waitMins: 18,
+        dish: "Pizza Half-Half Burrata Parma Ham & 4 Cheese mật ong, Mì Ý cua sốt kem cà chua",
+        address: "43 Tràng Tiền, Hoàn Kiếm, Hà Nội",
+        lat: 21.0247,
+        lng: 105.8549,
+        pros: "Chất lượng phô mai thủ công và dịch vụ xuất sắc hàng đầu Hà Nội, cực kỳ an toàn cho dịp kỷ niệm quan trọng.",
+        note: "Luôn kín bàn vào tối cuối tuần — bắt buộc nên đặt bàn online trước 1–2 ngày để không phải chờ.",
+        meals: ["Trưa", "Tối"],
+        groups: ["Hẹn hò", "Gia đình", "Đồng nghiệp", "Nhóm bạn"],
+        amenities: ["Điều hòa", "Yên tĩnh"],
+        reviews: [
+          { user: "Minh Quân", badge: "Kỷ niệm 1 năm", stars: 5, date: "2 ngày trước", comment: "Dịch vụ 10/10 không có điểm chê. Mì cua và bánh pizza 4 cheese chấm mật ong ngon xuất sắc." },
+          { user: "Thảo Nguyên", badge: "Đi cùng gia đình", stars: 5, date: "2 tuần trước", comment: "Không gian ấm cúng tinh tế, nhìn thẳng ra khu lò nướng bánh. Giá hơi cao nhưng hoàn toàn xứng đáng." }
+        ]
+      },
+      {
+        id: "r9",
+        name: "Phở Bò Gia Truyền Bát Đàn",
+        emoji: "🍜",
+        cuisine: "Bún / Phở / Mì",
+        price: 60,
+        priceRange: "50k – 70k",
+        hours: "06:00 – 10:00 & 18:00 – 20:30",
+        rating: 4.7,
+        reviewCount: 2890,
+        vibe: 3.4,
+        waitMins: 12,
+        dish: "Phở tái nạm nước dùng xương bò trong ngọt tự nhiên, quẩy giòn",
+        address: "49 Bát Đàn, Cửa Đông, Hoàn Kiếm, Hà Nội",
+        lat: 21.0334,
+        lng: 105.8467,
+        pros: "Hương vị phở Hà Nội xưa chuẩn mực, thịt bò tươi thái dày, nước dùng thơm thanh không lạm dụng mì chính.",
+        note: "Đặc trưng tự xếp hàng trả tiền và bưng phở tại quầy; không mở buổi trưa (chỉ bán sáng và tối).",
+        meals: ["Sáng", "Tối"],
+        groups: ["Một mình", "Gia đình", "Nhóm bạn"],
+        amenities: ["Phục vụ nhanh"],
+        reviews: [
+          { user: "Bác Hùng", badge: "Người Hà Nội", stars: 5, date: "1 tuần trước", comment: "Ăn hơn chục năm vẫn giữ đúng vị nước dùng ngọt xương bò thật. Sáng cuối tuần xếp hàng khoảng 10 phút." },
+          { user: "Việt Hoàng", badge: "Đi ăn sáng", stars: 4, date: "3 tuần trước", comment: "Phở rất ngon nhưng chỗ ngồi hơi chật và tự phục vụ, đi 1-2 người sẽ tiện hơn đi đoàn đông." }
+        ]
+      },
+      {
+        id: "r10",
+        name: "Bún Chả Hương Liên (Bún Chả Obama)",
+        emoji: "🥣",
+        cuisine: "Món Việt",
+        price: 60,
+        priceRange: "50k – 85k",
+        hours: "08:00 – 20:30",
+        rating: 4.5,
+        reviewCount: 4120,
+        vibe: 3.7,
+        waitMins: 7,
+        dish: "Bún chả viên & chả miếng nướng than hoa, nem hải sản giòn rụm",
+        address: "24 Lê Văn Hưu, Phan Chu Trinh, Hai Bà Trưng, Hà Nội",
+        lat: 21.0176,
+        lng: 105.8529,
+        pros: "Suất bún chả rất đầy thịt, nem hải sản to giòn đặc sắc, phục vụ chuyên nghiệp nhanh gọn dù đông khách.",
+        note: "Nhà 5 tầng có điều hòa nhưng cầu thang hơi hẹp; gửi xe máy bên đối diện có nhân viên trông.",
+        meals: ["Sáng", "Trưa", "Tối"],
+        groups: ["Một mình", "Gia đình", "Nhóm bạn", "Đồng nghiệp"],
+        amenities: ["Điều hòa", "Phục vụ nhanh", "Chỗ ngồi rộng / Đoàn đông"],
+        reviews: [
+          { user: "Trọng Nghĩa", badge: "Dẫn bạn xa tới", stars: 5, date: "5 ngày trước", comment: "Chả nướng thơm mềm, nem hải sản nên gọi thêm vì rất ngon. Giá niêm yết rõ ràng trên tường." },
+          { user: "Mai Anh", badge: "Ăn trưa văn phòng", stars: 4, date: "1 tháng trước", comment: "Lên đồ cực nhanh chưa tới 5 phút, nước chấm thiên vị ngọt dịu nhẹ." }
+        ]
+      },
+      {
+        id: "r11",
+        name: "Cơm Niêu Kombo — Phạm Ngọc Thạch",
+        emoji: "🥘",
+        cuisine: "Cơm",
+        price: 89,
+        priceRange: "75k – 115k",
+        hours: "09:30 – 22:00",
+        rating: 4.5,
+        reviewCount: 910,
+        vibe: 4.2,
+        waitMins: 9,
+        dish: "Cơm niêu bò nướng sốt tiêu đen 2 mặt cháy giòn, gà sốt nấm, đậu phụ Tứ Xuyên",
+        address: "108A1 Phạm Ngọc Thạch, Trung Tự, Đống Đa, Hà Nội",
+        lat: 21.0082,
+        lng: 105.8337,
+        pros: "Cơm cháy dưới đáy niêu giòn rụm trộn sốt cực bắt miệng, phòng máy lạnh sạch mát lịch sự.",
+        note: "Niêu gang giữ nhiệt rất nóng khi mới bưng ra, cẩn thận khi đảo cơm.",
+        meals: ["Trưa", "Tối"],
+        groups: ["Một mình", "Hẹn hò", "Gia đình", "Đồng nghiệp", "Nhóm bạn"],
+        amenities: ["Điều hòa", "Phục vụ nhanh", "Gửi xe thuận tiện"],
+        reviews: [
+          { user: "Hải Đăng", badge: "Đi ăn trưa", stars: 5, date: "1 tuần trước", comment: "Cơm niêu bò sốt tiêu đen 2 mặt cháy ăn giòn tan, kim chi ăn kèm miễn phí. Có bảo vệ trông xe ngay cửa." },
+          { user: "Ngọc Diệp", badge: "Gia đình", stars: 4, date: "3 tuần trước", comment: "Không gian sạch, nhân viên nhanh nhẹn, giá tầm 90k/người là no nê lịch sự." }
+        ]
+      },
+      {
+        id: "r12",
+        name: "Dookki — Buffet Lẩu Tokbokki Vincom Phạm Ngọc Thạch",
+        emoji: "🍢",
+        cuisine: "Món Á",
+        price: 155,
+        priceRange: "139k – 169k",
+        hours: "10:30 – 22:00",
+        rating: 4.4,
+        reviewCount: 1650,
+        vibe: 4.1,
+        waitMins: 8,
+        dish: "Buffet bánh gạo Hàn Quốc tự pha sốt, chả cá xiên, gà rán sốt cay ngọt, cơm trộn",
+        address: "Tầng B1 Vincom Phạm Ngọc Thạch, 2 Phạm Ngọc Thạch, Đống Đa, Hà Nội",
+        lat: 21.0066,
+        lng: 105.8321,
+        pros: "Giá trọn gói 139k (+VAT) không phát sinh phí ẩn, quầy line đồ chiên và chả cá Hàn Quốc cực đa dạng.",
+        note: "Giới hạn thời gian buffet 90 phút; gửi xe dưới hầm TTTM Vincom an toàn rộng rãi.",
+        meals: ["Trưa", "Chiều", "Tối"],
+        groups: ["Nhóm bạn", "Hẹn hò"],
+        amenities: ["Điều hòa", "Gửi xe thuận tiện", "Chỗ ngồi rộng / Đoàn đông"],
+        reviews: [
+          { user: "Bảo Trâm", badge: "Hội bạn thân", stars: 5, date: "3 ngày trước", comment: "Sinh viên tụ tập ở đây không lo bị đội giá, thích nhất quầy gà sốt tương tỏi và miến cuộn rong biển." },
+          { user: "Khôi Nguyên", badge: "SV Y Hà Nội", stars: 4, date: "2 tuần trước", comment: "Đồ lên liên tục, cuối tuần tầm 19h hay phải lấy số chờ 15 phút." }
+        ]
+      },
+      {
+        id: "r13",
+        name: "Marukame Udon — Vincom Phạm Ngọc Thạch",
+        emoji: "🍥",
+        cuisine: "Món Á",
+        price: 95,
+        priceRange: "69k – 135k",
+        hours: "10:00 – 22:00",
+        rating: 4.7,
+        reviewCount: 820,
+        vibe: 4.4,
+        waitMins: 6,
+        dish: "Mì Udon bò trứng lòng đào, Udon cà ri Nhật, Tempura tôm & rau củ chiên giòn",
+        address: "Tầng 5 Vincom Phạm Ngọc Thạch, Đống Đa, Hà Nội",
+        lat: 21.0068,
+        lng: 105.8324,
+        pros: "Bếp mở làm mì tươi trực tiếp, nhận mì ngay tại chuyền trong 3 phút, tự lấy hành lá và vụn tempura miễn phí.",
+        note: "Đừng gắp quá tay quầy đồ chiên Tempura lẻ nếu muốn giữ hóa đơn dưới 100k nhé!",
+        meals: ["Trưa", "Chiều", "Tối"],
+        groups: ["Một mình", "Hẹn hò", "Gia đình", "Đồng nghiệp"],
+        amenities: ["Điều hòa", "Phục vụ nhanh", "Gửi xe thuận tiện", "Yên tĩnh"],
+        reviews: [
+          { user: "Minh Anh", badge: "Ăn trước giờ xem phim", stars: 5, date: "5 ngày trước", comment: "Sợi mì udon dai mướt, nước dùng thanh chuẩn Nhật. Quán sạch sẽ yên tĩnh, đi ăn 1 mình hay đi đôi đều hợp." },
+          { user: "Nhật Nam", badge: "Khách quen", stars: 5, date: "1 tháng trước", comment: "Tốc độ phục vụ siêu nhanh theo dây chuyền Nhật Bản, giá 79k bát mì bò quá chất lượng." }
+        ]
+      },
+      {
+        id: "r14",
+        name: "Gogi House — Thịt Nướng Hàn Quốc Vincom Bà Triệu",
+        emoji: "🔥",
+        cuisine: "Nướng & Lẩu",
+        price: 340,
+        priceRange: "280k – 420k",
+        hours: "10:00 – 22:00",
+        rating: 4.7,
+        reviewCount: 1580,
+        vibe: 4.6,
+        waitMins: 12,
+        dish: "Dẻ sườn bò Mỹ nướng sốt Galbi, ba chỉ heo tươi, cơm trộn bát đá nóng, canh rong biển",
+        address: "Tầng 5 Vincom Center, 191 Bà Triệu, Lê Đại Hành, Hai Bà Trưng, Hà Nội",
+        lat: 21.0112,
+        lng: 105.8495,
+        pros: "Hệ thống hút khói âm bàn xịn không lo ám mùi quần áo, nhân viên nướng thịt giúp tận bàn.",
+        note: "Giá chưa bao gồm 8-10% VAT; đi nhóm 4 người gọi combo sẽ tiết kiệm hơn buffet.",
+        meals: ["Trưa", "Tối"],
+        groups: ["Hẹn hò", "Nhóm bạn", "Gia đình", "Đồng nghiệp"],
+        amenities: ["Điều hòa", "Gửi xe thuận tiện", "Chỗ ngồi rộng / Đoàn đông"],
+        reviews: [
+          { user: "Phương Thảo", badge: "Sinh nhật bạn", stars: 5, date: "1 tuần trước", comment: "Thịt bò mềm ngọt, panchan kim chi salad xin thêm thoải mái. Hút khói tốt nên ăn xong đi chơi tiếp vẫn thơm tho." },
+          { user: "Anh Tuấn", badge: "Đồng nghiệp", stars: 4, date: "3 tuần trước", comment: "Phục vụ chu đáo thay vỉ nướng liên tục, không gian lịch sự ấm cúng." }
+        ]
+      },
+      {
+        id: "r15",
+        name: "Bánh Cuốn Bà Hoành — Tô Hiến Thành",
+        emoji: "🥟",
+        cuisine: "Món Việt",
+        price: 45,
+        priceRange: "35k – 55k",
+        hours: "06:00 – 20:00",
+        rating: 4.6,
+        reviewCount: 1230,
+        vibe: 3.5,
+        waitMins: 5,
+        dish: "Bánh cuốn Thanh Trì mỏng mướt ăn kèm chả mỡ nướng / thịt nướng, nước chấm cà cuống",
+        address: "66 Tô Hiến Thành, Lê Đại Hành, Hai Bà Trưng, Hà Nội",
+        lat: 21.0147,
+        lng: 105.8488,
+        pros: "Quán lâu đời trứ danh Hà Nội, bánh cuốn tráng mỏng mịn kèm chả quế và thịt nướng cực thơm.",
+        note: "Có chỗ ngồi điều hòa trong nhà, buổi sáng khá tấp nập khách địa phương.",
+        meals: ["Sáng", "Trưa", "Chiều"],
+        groups: ["Một mình", "Gia đình", "Đồng nghiệp"],
+        amenities: ["Điều hòa", "Phục vụ nhanh"],
+        reviews: [
+          { user: "Thanh Hà", badge: "Ăn sáng", stars: 5, date: "4 ngày trước", comment: "Bánh mỏng dẻo, chả nướng đậm đà, lên đĩa chỉ mất 3 phút. Rất đáng thử quanh khu Hai Bà Trưng." },
+          { user: "Đình Dũng", badge: "Khách địa phương", stars: 4, date: "2 tuần trước", comment: "Ngon chuẩn vị xưa, có thể gọi thêm tinh dầu cà cuống nếu thích mùi thơm truyền thống." }
+        ]
+      },
+      {
+        id: "r16",
+        name: "Nhà Hàng Chay Vị Lai — Lý Thường Kiệt",
+        emoji: "🪷",
+        cuisine: "Healthy / Chay",
+        price: 230,
+        priceRange: "180k – 300k",
+        hours: "10:30 – 14:00 & 17:30 – 21:30",
+        rating: 4.9,
+        reviewCount: 1870,
+        vibe: 5.0,
+        waitMins: 14,
+        dish: "Súp nấm rừng, Đậu hũ non sốt nấm tùng nhung, Cơm sen Vị Lai, Lẩu chay chua cay",
+        address: "67 Lý Thường Kiệt, Trần Hưng Đạo, Hoàn Kiếm, Hà Nội",
+        lat: 21.0241,
+        lng: 105.8453,
+        pros: "Không gian hồ cá Koi tĩnh lặng tuyệt đẹp, nhạc thiền nhẹ nhàng, món chay chế biến tinh tế không giả mặn dầu mỡ.",
+        note: "Ngày Mùng 1 và Rằm âm lịch cực đông, nhất định nên gọi điện đặt bàn trước.",
+        meals: ["Trưa", "Tối"],
+        groups: ["Hẹn hò", "Gia đình", "Đồng nghiệp"],
+        amenities: ["Điều hòa", "Yên tĩnh", "Gửi xe thuận tiện"],
+        reviews: [
+          { user: "Hồng Nhung", badge: "Đi cùng bố mẹ", stars: 5, date: "6 ngày trước", comment: "Không gian yên bình tách biệt hẳn tiếng ồn phố xá. Món nấm và súp bí đỏ tinh tế, cả nhà ai cũng khen." },
+          { user: "Hải Nam", badge: "Hẹn hò yên tĩnh", stars: 5, date: "1 tháng trước", comment: "Nếu cần một nơi thật sự tĩnh lặng, sang trọng để nói chuyện sâu thì Vị Lai là điểm 10." }
+        ]
+      },
+      {
+        id: "r17",
+        name: "Cơm Chay Thực Dưỡng An Phúc — Trường Chinh",
+        emoji: "🥗",
+        cuisine: "Healthy / Chay",
+        price: 45,
+        priceRange: "35k – 65k",
+        hours: "08:00 – 21:00",
+        rating: 4.7,
+        reviewCount: 380,
+        vibe: 4.1,
+        waitMins: 6,
+        dish: "Cơm gạo lứt muối mè, nấm đùi gà kho tiêu, canh rau củ thanh đạm, nem cuốn chay",
+        address: "11 Ngõ 109 Trường Chinh, Phương Liệt, Thanh Xuân, Hà Nội",
+        lat: 20.9985,
+        lng: 105.8364,
+        pros: "Giá bình dân lành mạnh, ít dầu mỡ, rau củ tươi sạch rất hợp sinh viên ăn healthy gần Giải Phóng – Trường Chinh.",
+        note: "Quán nằm trong ngõ rộng ô tô vào được, không gian yên tĩnh nhẹ nhàng.",
+        meals: ["Sáng", "Trưa", "Tối"],
+        groups: ["Một mình", "Gia đình", "Đồng nghiệp", "Hẹn hò"],
+        amenities: ["Điều hòa", "Yên tĩnh", "Phục vụ nhanh", "Gửi xe thuận tiện"],
+        reviews: [
+          { user: "Thùy Dương", badge: "Eat Clean", stars: 5, date: "1 tuần trước", comment: "Suất cơm gạo lứt 40k đầy đủ 5 món rau nấm tươi ngon, nêm nếm vừa vặn không ngấy." },
+          { user: "Minh Trí", badge: "SV Kinh Tế", stars: 5, date: "3 tuần trước", comment: "Quán sạch sẽ yên tĩnh, cô chủ hiền lành, trà lá vối ấm miễn phí." }
+        ]
+      },
+      {
+        id: "r18",
+        name: "iSalad+ & Poke Bowl — Xã Đàn",
+        emoji: "🥑",
+        cuisine: "Healthy / Chay",
+        price: 78,
+        priceRange: "60k – 105k",
+        hours: "09:00 – 21:30",
+        rating: 4.6,
+        reviewCount: 420,
+        vibe: 4.3,
+        waitMins: 8,
+        dish: "Poke Bowl cá hồi / ức gà áp chảo gạo lứt, Salad sốt mè rang Nhật Bản",
+        address: "26 Ngõ 29 Xã Đàn, Phương Liên, Đống Đa, Hà Nội",
+        lat: 21.0108,
+        lng: 105.8369,
+        pros: "Nguyên liệu tươi tính sẵn calo từng bát, rất hợp dân tập gym hoặc muốn ăn nhẹ buổi trưa/tối.",
+        note: "Quán nhỏ xinh tầm 25 chỗ ngồi, buổi trưa dân văn phòng đặt ship và ăn tại chỗ khá đều.",
+        meals: ["Trưa", "Chiều", "Tối"],
+        groups: ["Một mình", "Hẹn hò", "Đồng nghiệp"],
+        amenities: ["Điều hòa", "Yên tĩnh", "Phục vụ nhanh", "Gửi xe thuận tiện"],
+        reviews: [
+          { user: "Tuấn Phong", badge: "Gymer HUST", stars: 5, date: "4 ngày trước", comment: "Ức gà mềm mọng không bị bã, sốt chanh leo và mè rang rất ngon. Cách trường Bách Khoa chỉ hơn 1km." },
+          { user: "Linh Chi", badge: "Dân văn phòng", stars: 4, date: "2 tuần trước", comment: "Rau xanh giòn, khẩu phần to ăn no chứ không bị đói nhanh." }
+        ]
+      },
+      {
+        id: "r19",
+        name: "Bún Bò Huế O Xuân — Tuệ Tĩnh",
+        emoji: "🌶️",
+        cuisine: "Bún / Phở / Mì",
+        price: 58,
+        priceRange: "48k – 75k",
+        hours: "07:00 – 21:30",
+        rating: 4.6,
+        reviewCount: 950,
+        vibe: 4.0,
+        waitMins: 7,
+        dish: "Bún bò Huế giò heo chả cua tiết mềm, bánh bột lọc trần lá chuối, trà sả tắc",
+        address: "44 Tuệ Tĩnh, Nguyễn Du, Hai Bà Trưng, Hà Nội",
+        lat: 21.0168,
+        lng: 105.8489,
+        pros: "Nước dùng thơm mùi sả và mắm ruốc Huế dịu nhẹ dễ ăn, phòng điều hòa sạch đẹp.",
+        note: "Ớt chưng của quán khá cay, bạn ăn ít cay nên dặn trước hoặc tự cho từng chút.",
+        meals: ["Sáng", "Trưa", "Tối"],
+        groups: ["Một mình", "Gia đình", "Đồng nghiệp", "Nhóm bạn"],
+        amenities: ["Điều hòa", "Phục vụ nhanh", "Gửi xe thuận tiện"],
+        reviews: [
+          { user: "Quỳnh Hoa", badge: "Ăn trưa", stars: 5, date: "5 ngày trước", comment: "Bát đặc biệt đầy đặn thịt bắp bò với chả cua thơm phức, bàn ghế gỗ sạch không bị dính mỡ." },
+          { user: "Hoàng Nam", badge: "Khách quen", stars: 4, date: "2 tuần trước", comment: "Phục vụ nhanh, có bảo vệ dắt xe, giá nhỉnh hơn vỉa hè 10k nhưng mát mẻ vệ sinh hơn hẳn." }
+        ]
+      },
+      {
+        id: "r20",
+        name: "Koh Yam — Bếp Thái & Lẩu Tomyum Thái Hà",
+        emoji: "🥘",
+        cuisine: "Món Á",
+        price: 210,
+        priceRange: "160k – 270k",
+        hours: "11:00 – 22:30",
+        rating: 4.7,
+        reviewCount: 1430,
+        vibe: 4.6,
+        waitMins: 14,
+        dish: "Lẩu Thái Tomyum hải sản nước cốt dừa, Gỏi xoài cá trê xây tổ, Xôi xoài kem dừa",
+        address: "330 Thái Hà, Chợ Dừa, Đống Đa, Hà Nội",
+        lat: 21.0132,
+        lng: 105.8211,
+        pros: "Không gian ấm áp trẻ trung, vị chua cay béo cốt dừa chuẩn Thái rất hợp cả hẹn hò lẫn nhóm 4–8 bạn.",
+        note: "Gửi xe miễn phí ngay mặt đường Thái Hà rộng rãi.",
+        meals: ["Trưa", "Tối"],
+        groups: ["Hẹn hò", "Nhóm bạn", "Gia đình", "Đồng nghiệp"],
+        amenities: ["Điều hòa", "Gửi xe thuận tiện", "Chỗ ngồi rộng / Đoàn đông"],
+        reviews: [
+          { user: "Thu Hà", badge: "Đi nhóm 5 người", stars: 5, date: "1 tuần trước", comment: "Nước lẩu Tomyum ở Koh Yam vẫn đỉnh nhất tầm giá 200k, nấm và hải sản tươi, tráng miệng xôi xoài cực ngon." },
+          { user: "Văn Khải", badge: "Hẹn hò cuối tuần", stars: 5, date: "3 tuần trước", comment: "Ánh sáng vàng ấm chụp ảnh đẹp, nhân viên nhiệt tình tư vấn định lượng vừa đủ không chèo kéo." }
+        ]
+      },
+      {
+        id: "r21",
+        name: "Quán Nhậu Tự Do — Lê Đại Hành",
+        emoji: "🍻",
+        cuisine: "Nướng & Lẩu",
+        price: 240,
+        priceRange: "180k – 300k",
+        hours: "10:30 – 01:00",
+        rating: 4.6,
+        reviewCount: 1740,
+        vibe: 4.4,
+        waitMins: 13,
+        dish: "Lẩu bò tươi Tự Do, Bê chao Mộc Châu, Nầm bò nướng chảo gang, Giò heo muối chiên giòn",
+        address: "08 Lê Đại Hành, Hai Bà Trưng, Hà Nội",
+        lat: 21.0102,
+        lng: 105.8482,
+        pros: "Mặt bằng cực rộng nhiều tầng & ban công thoáng, mở tới 1h sáng, cực hợp liên hoan lớp/CLB đoàn 15–40 người.",
+        note: "Không khí quán nhậu rất náo nhiệt sôi động, không phù hợp nếu bạn cần không gian yên tĩnh.",
+        meals: ["Trưa", "Tối", "Khuya"],
+        groups: ["Nhóm bạn", "Đồng nghiệp"],
+        amenities: ["Điều hòa", "Gửi xe thuận tiện", "Mở khuya", "Chỗ ngồi rộng / Đoàn đông"],
+        reviews: [
+          { user: "Đức Thắng", badge: "Liên hoan lớp 25 người", stars: 5, date: "4 ngày trước", comment: "Gần trường Bách Khoa đi bộ 10 phút tới nơi, có bàn dài ghép sẵn cho đoàn đông, mở khuya thoải mái." },
+          { user: "Mạnh Cường", badge: "Tụ tập bạn bè", stars: 4, date: "2 tuần trước", comment: "Đồ mồi ngon đều, nhân viên lên bia và món nhanh, hỗ trợ gọi xe an toàn lúc về." }
+        ]
+      },
+      {
+        id: "r22",
+        name: "Xôi Yến & Cháo Đêm — Nguyễn Hữu Huân",
+        emoji: "🍚",
+        cuisine: "Món Việt",
+        price: 48,
+        priceRange: "35k – 65k",
+        hours: "06:00 – 01:00",
+        rating: 4.4,
+        reviewCount: 2350,
+        vibe: 3.4,
+        waitMins: 5,
+        dish: "Xôi xéo gà xé nấm hương pate chả mỡ, sữa đậu nành nóng",
+        address: "35B Nguyễn Hữu Huân, Lý Thái Tổ, Hoàn Kiếm, Hà Nội",
+        lat: 21.0339,
+        lng: 105.8543,
+        pros: "Mở từ sáng sớm tới 1h đêm cứu đói ca khuya, hạt xôi dẻo thơm hành phi giòn vàng rụm.",
+        note: "Phố Nguyễn Hữu Huân đông đúc, để xe máy theo chỉ dẫn của nhân viên ngay trước cửa quán.",
+        meals: ["Sáng", "Trưa", "Chiều", "Tối", "Khuya"],
+        groups: ["Một mình", "Nhóm bạn"],
+        amenities: ["Điều hòa", "Phục vụ nhanh", "Mở khuya"],
+        reviews: [
+          { user: "Thành Long", badge: "Đi ăn đêm 23h", stars: 5, date: "3 ngày trước", comment: "Đêm lượn phố cổ lạnh làm bát xôi xéo thịt kho tàu trứng lòng đào nóng hổi tỉnh cả người." },
+          { user: "Hải Yến", badge: "Ăn sáng", stars: 4, date: "3 tuần trước", comment: "Xôi ngon truyền thống, bát hơi nhỏ nhưng rất chắc bụng, phục vụ thần tốc." }
+        ]
+      },
+      {
+        id: "r23",
+        name: "Mì Cay Sasin 7 Cấp Độ — Trần Đại Nghĩa",
+        emoji: "🍜",
+        cuisine: "Món Á",
+        price: 65,
+        priceRange: "52k – 85k",
+        hours: "09:30 – 22:30",
+        rating: 4.4,
+        reviewCount: 670,
+        vibe: 4.0,
+        waitMins: 10,
+        dish: "Mì cay hải sản / bò Mỹ kim chi, Takoyaki bạch tuộc, kimbap chiên giòn",
+        address: "91 Trần Đại Nghĩa, Bách Khoa, Hai Bà Trưng, Hà Nội",
+        lat: 21.0023,
+        lng: 105.8443,
+        pros: "Ngồi bệt hoặc bàn cao máy lạnh mát rượi ngay khu Bách – Kinh – Xây, giá hợp ví sinh viên.",
+        note: "Cấp 2 đã khá cay với người bình thường, bạn không ăn cay nên gọi cấp 0 hoặc 0.5.",
+        meals: ["Trưa", "Chiều", "Tối"],
+        groups: ["Một mình", "Nhóm bạn", "Hẹn hò"],
+        amenities: ["Điều hòa", "Gửi xe thuận tiện"],
+        reviews: [
+          { user: "Thảo My", badge: "SV Kinh Tế", stars: 5, date: "1 tuần trước", comment: "Trời mưa se lạnh ra làm thố mì cay kim chi bò Mỹ cấp 1 nóng sùng sục quá đã, nước lọc miễn phí." },
+          { user: "Duy Khánh", badge: "Đi cùng người yêu", stars: 4, date: "1 tháng trước", comment: "Quán sạch đẹp, điều hòa mát sâu, có bác trông xe miễn phí ngay vỉa hè rộng." }
+        ]
+      },
+      {
+        id: "r24",
+        name: "Ốc Nóng & Ngao Hấp Thái — Ngõ Tự Do",
+        emoji: "🐚",
+        cuisine: "Ăn vặt",
+        price: 65,
+        priceRange: "40k – 90k",
+        hours: "15:00 – 23:30",
+        rating: 4.5,
+        reviewCount: 460,
+        vibe: 3.5,
+        waitMins: 9,
+        dish: "Ốc mít luộc lá chanh, ngao hấp sả ớt kiểu Thái, nem chua rán, cút lộn xào me",
+        address: "42 Ngõ Tự Do, Đồng Tâm, Hai Bà Trưng, Hà Nội",
+        lat: 20.9983,
+        lng: 105.8456,
+        pros: "Ốc tươi sạch không sạn, nước chấm gừng sả quất pha cực khéo, tụ điểm ăn vặt chiều tối giá rẻ.",
+        note: "Chỉ mở từ 3h chiều tới khuya, ngồi ghế nhựa bình dân thoáng mát.",
+        meals: ["Chiều", "Tối", "Khuya"],
+        groups: ["Nhóm bạn", "Hẹn hò"],
+        amenities: ["Phục vụ nhanh", "Gửi xe thuận tiện", "Mở khuya"],
+        reviews: [
+          { user: "Hồng Quân", badge: "Nhóm KTX Bách Khoa", stars: 5, date: "5 ngày trước", comment: "4 đứa ra gọi ốc luộc, ngao hấp thái, đĩa nem chua rán to đùng chia nhau mỗi đứa hết 60k!" },
+          { user: "Kim Ngân", badge: "Ăn vặt chiều", stars: 4, date: "2 tuần trước", comment: "Cút lộn xào me chua ngọt chấm bánh mì ngon xuất sắc, ốc béo giòn." }
+        ]
+      },
+      {
+        id: "r25",
+        name: "Gà Rán Popeyes — Trần Đại Nghĩa",
+        emoji: "🍗",
+        cuisine: "Ăn vặt",
+        price: 75,
+        priceRange: "49k – 110k",
+        hours: "09:30 – 22:00",
+        rating: 4.5,
+        reviewCount: 890,
+        vibe: 4.1,
+        waitMins: 7,
+        dish: "Gà giòn tắm nước mắm tỏi ớt, Gà không xương giòn cay, bánh nướng mật ong",
+        address: "103 Trần Đại Nghĩa, Bách Khoa, Hai Bà Trưng, Hà Nội",
+        lat: 21.0019,
+        lng: 105.8442,
+        pros: "Lớp vỏ gà giòn rụm đẫm sốt mắm, không gian 2 tầng máy lạnh rộng, hay có combo giảm giá thứ 2-4.",
+        note: "Tự order tại quầy tầng 1 và nhận thiết bị rung báo lấy đồ.",
+        meals: ["Trưa", "Chiều", "Tối"],
+        groups: ["Một mình", "Nhóm bạn", "Gia đình"],
+        amenities: ["Điều hòa", "Phục vụ nhanh", "Gửi xe thuận tiện", "Chỗ ngồi rộng / Đoàn đông"],
+        reviews: [
+          { user: "Trung Kiên", badge: "SV CNTT HUST", stars: 5, date: "2 ngày trước", comment: "Gà tắm nước mắm nóng giòn vừa ra lò ăn kèm cơm trắng bao no. Wifi mạnh ngồi nghỉ trưa tiện." },
+          { user: "Yến Nhi", badge: "Đi ăn chiều", stars: 4, date: "3 tuần trước", comment: "Bánh quy nướng mật ong ở Popeyes rất thơm, vỉa hè Trần Đại Nghĩa để xe thoải mái." }
+        ]
+      },
+      {
+        id: "r26",
+        name: "Bò Tơ Quán Mộc — Thái Thịnh",
+        emoji: "🐂",
+        cuisine: "Món Việt",
+        price: 230,
+        priceRange: "180k – 280k",
+        hours: "10:00 – 22:30",
+        rating: 4.7,
+        reviewCount: 2150,
+        vibe: 4.7,
+        waitMins: 13,
+        dish: "Bò tơ cuốn bánh tráng rau rừng, Bê chao Mộc Châu, Bò tơ xông hơi đá nóng, Lẩu riêu cua bò",
+        address: "102 Thái Thịnh, Ngã Tư Sở, Đống Đa, Hà Nội",
+        lat: 21.0086,
+        lng: 105.8195,
+        pros: "Không gian phố xưa Hà Nội thập niên 80 cực rộng và ấm cúng, đồ ăn chuẩn vị rất hợp cả gia đình lẫn liên hoan.",
+        note: "Có bãi đỗ cả xe máy và ô tô ngay trước nhà hàng.",
+        meals: ["Trưa", "Tối"],
+        groups: ["Gia đình", "Nhóm bạn", "Đồng nghiệp", "Hẹn hò"],
+        amenities: ["Điều hòa", "Gửi xe thuận tiện", "Chỗ ngồi rộng / Đoàn đông"],
+        reviews: [
+          { user: "Anh Khoa", badge: "Họp mặt gia đình", stars: 5, date: "1 tuần trước", comment: "Thịt bò tơ mềm ngọt cuốn rau rừng mắm nêm ai cũng thích, không gian đẹp lịch sự mà giá hợp lý." },
+          { user: "Thu Trang", badge: "Liên hoan phòng", stars: 5, date: "3 tuần trước", comment: "Phục vụ nhanh dù quán đông, món bê chao và xôi chiên phồng rất ngon." }
+        ]
+      },
+      {
+        id: "r27",
+        name: "Hakata Koryu Ramen — Mì Nhật Đêm Kim Mã",
+        emoji: "🍜",
+        cuisine: "Món Á",
+        price: 135,
+        priceRange: "105k – 175k",
+        hours: "11:00 – 14:00 & 17:30 – 23:30",
+        rating: 4.7,
+        reviewCount: 540,
+        vibe: 4.6,
+        waitMins: 10,
+        dish: "Tonkotsu Ramen nước hầm xương 24h trứng lòng đào, Gyoza áp chảo, Cơm thịt heo Chashu",
+        address: "25L Phan Đình Phùng / Khu Kim Mã, Ba Đình, Hà Nội",
+        lat: 21.0315,
+        lng: 105.8226,
+        pros: "Quầy bar gỗ riêng tư đúng chất quán Ramen Nhật Bản, chọn được độ cứng sợi mì và độ béo nước dùng.",
+        note: "Rất lý tưởng cho người đi ăn một mình hoặc cặp đôi thích sự yên tĩnh ấm cúng buổi tối – khuya.",
+        meals: ["Trưa", "Tối", "Khuya"],
+        groups: ["Một mình", "Hẹn hò"],
+        amenities: ["Điều hòa", "Yên tĩnh", "Mở khuya", "Gửi xe thuận tiện"],
+        reviews: [
+          { user: "Nhật Minh", badge: "Đi ăn một mình", stars: 5, date: "6 ngày trước", comment: "Có vách ngăn gỗ ngồi ăn một mình cực thoải mái không ngại ngùng. Nước súp hầm xương đậm béo thật sự." },
+          { user: "Lan Chi", badge: "Hẹn hò tối", stars: 5, date: "2 tuần trước", comment: "Quán yên tĩnh, khách Nhật ăn rất đông, trứng ngâm tương lòng đào tan chảy." }
+        ]
+      },
+      {
+        id: "r28",
+        name: "Ốc Chị Lệ & Nem Chua Rán — Ven Hồ Tây",
+        emoji: "🌊",
+        cuisine: "Ăn vặt",
+        price: 95,
+        priceRange: "70k – 130k",
+        hours: "15:30 – 23:00",
+        rating: 4.6,
+        reviewCount: 1120,
+        vibe: 4.3,
+        waitMins: 12,
+        dish: "Ngao hấp thái chua cay, ốc hương sốt trứng muối chấm bánh mì, chân gà rút xương sả tắc",
+        address: "189 Trích Sài, Ven Hồ Tây, Tây Hồ, Hà Nội",
+        lat: 21.0498,
+        lng: 105.8141,
+        pros: "Ngồi hóng gió mát lộng sát mặt Hồ Tây ngắm hoàng hôn, sốt trứng muối và nước hấp Thái cực cuốn.",
+        note: "Buổi tối gió hồ hơi lạnh vào mùa đông, nhớ mang áo khoác nhẹ.",
+        meals: ["Chiều", "Tối", "Khuya"],
+        groups: ["Hẹn hò", "Nhóm bạn"],
+        amenities: ["Gửi xe thuận tiện", "Mở khuya"],
+        reviews: [
+          { user: "Thu Thảo", badge: "Dạo Hồ Tây", stars: 5, date: "4 ngày trước", comment: "Chiều mát lượn một vòng Hồ Tây rồi ghé ăn ốc sốt trứng muối chấm bánh mì ngắm hồ cực chill!" },
+          { user: "Quang Huy", badge: "Nhóm 4 bạn", stars: 4, date: "3 tuần trước", comment: "Đồ tươi sạch, giá nhỉnh hơn khu Bách Khoa một chút vì view mặt Hồ Tây nhưng rất đáng." }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // Thông tin tham khảo về quán cà phê. Tọa độ chỉ xấp xỉ khu vực.
+    // Các trường chưa có nguồn xác nhận được để trống.
+    const CAFE_PLACES = [
+      {
+        id: "cafe-tch-ltn", name: "The Coffee House — Lê Thanh Nghị", address: "92 Lê Thanh Nghị, Bách Khoa, Hai Bà Trưng, Hà Nội",
+        lat: 21.0002, lng: 105.8481, hours: "07:30 – 21:00", price: 55, priceRange: "Chưa xác nhận",
+        amenities: ["Wi-Fi"], groups: ["Một mình", "Nhóm bạn"],
+        dish: "Cà phê, trà và đồ uống theo mùa", source: "https://info.thecoffeehouse.com/blogs/cua-hang-ha-noi/hn-le-thanh-nghi",
+        note: "Giờ theo trang cửa hàng. Wi-Fi được nhắc trong bài giới thiệu khu vực. Giá và tiện ích cần xác nhận trước khi đi."
+      },
+      {
+        id: "cafe-tch-tdn", name: "The Coffee House — Trần Đại Nghĩa", address: "159 Trần Đại Nghĩa, Bách Khoa, Hai Bà Trưng, Hà Nội",
+        lat: 21.0000, lng: 105.8436, hours: "08:00 – 22:30", price: 55, priceRange: "Chưa xác nhận",
+        amenities: ["Wi-Fi", "Gửi xe thuận tiện"], groups: ["Một mình", "Nhóm bạn"],
+        dish: "Cà phê và trà", source: "https://www.momo.vn/page/1031463",
+        note: "MoMo liệt kê Wi-Fi và gửi xe miễn phí. Hãy xác nhận giờ và chỗ gửi xe trước khi đến."
+      },
+      {
+        id: "cafe-yeda", name: "Yeda Coffee — Lê Thanh Nghị", address: "14 Ngõ 104 Lê Thanh Nghị, Hai Bà Trưng, Hà Nội",
+        lat: 21.0005, lng: 105.8490, hours: "Chưa xác nhận", price: 30, priceRange: "15k – 45k",
+        amenities: ["Wi-Fi", "Ổ cắm", "Học và làm việc"], groups: ["Một mình", "Nhóm bạn", "Hẹn hò"],
+        dish: "Cà phê và trà", source: "https://ghiencaphe.com/cafe/yeda-coffee-le-thanh-nghi",
+        note: "Nguồn giới thiệu có Wi-Fi và ổ cắm. Chưa có giờ mở cửa xác nhận; địa chỉ trong ngõ."
+      },
+      {
+        id: "cafe-e4", name: "E4 Café", address: "103 E4 Lê Thanh Nghị, Bách Khoa, Hà Nội",
+        lat: 21.0009, lng: 105.8485, hours: "06:00 – 22:00", price: 35, priceRange: "Chưa xác nhận",
+        amenities: [], groups: ["Một mình", "Nhóm bạn"], dish: "Đồ uống cà phê",
+        source: "https://www.viet-biz.com/e-caf%C3%A9-1223-977377",
+        note: "Giờ theo danh bạ. Chưa xác nhận Wi-Fi, ổ cắm và giá."
+      }
+    ].map(c => ({ ...c, emoji: "☕", cuisine: "Cà phê", isCafe: true,
+      priceEstimated: true, rating: null, reviewCount: 0, vibe: null, waitMins: null,
+      meals: [], reviews: [], pros: "Địa điểm tham khảo tại khu Bách Khoa.", approximateLocation: true
+    }));
+
+
+const $ = id => document.getElementById(id);
+const safeRead = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
+const writeStore = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
+const custom = safeRead("eat_smart_real_custom_v2", []);
+const reviews = safeRead("eat_smart_user_reviews_v2", {});
+const NGA_TU_SO_PLACES = [{"id":"nts_0","name":"For.Us Coffee","address":"19 Nguyễn Trãi, Thanh Xuân, Hà Nội","lat":21.0020863,"lng":105.820728,"cuisine":"Cà phê","isCafe":true,"emoji":"☕","hours":"07:30 – 22:30","price":30,"priceRange":"Từ 30k (tham khảo)","priceEstimated":true,"amenities":["Bàn rộng","Học và làm việc"],"dish":"Trà, cà phê","source":"https://www.greensm.com/vn-vi/news/cafe-nga-tu-so-ha-noi","maps":"https://www.google.com/maps/place/For.Us+Coffee/@21.0020863,105.820728,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ad8b86afd0fb:0xce46313dc79ec3c6!8m2!3d21.0020863!4d105.820728!16s%2Fg%2F11n138134j","note":"Nguồn giới thiệu bàn rộng và chỗ ngồi làm việc. Thông tin bài viết cần xác nhận lại trước khi đi.","reviews":[],"rating":null},{"id":"nts_1","name":"Cộng Cà Phê","address":"94 Đường Láng, Đống Đa, Hà Nội","lat":21.00432,"lng":105.818538,"cuisine":"Cà phê","isCafe":true,"emoji":"☕","hours":"07:30 – 22:30","price":25,"priceRange":"Từ 25k (tham khảo)","priceEstimated":true,"amenities":["Gửi xe thuận tiện"],"dish":"Cà phê, trà","source":"https://www.greensm.com/vn-vi/news/cafe-nga-tu-so-ha-noi","maps":"https://www.google.com/maps/place/C%E1%BB%99ng+C%C3%A0+Ph%C3%AA/@21.00432,105.818538,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ad4e7a6819d9:0x26d96fff63c79e16!8m2!3d21.00432!4d105.818538!16s%2Fg%2F11glggb6l9","note":"Nguồn giới thiệu khu trong nhà và ngoài trời. Thông tin bài viết cần xác nhận lại trước khi đi.","reviews":[],"rating":null},{"id":"nts_2","name":"Foglian Coffee","address":"55 Nguyễn Văn Tuyết, Đống Đa, Hà Nội","lat":21.007406,"lng":105.8219616,"cuisine":"Cà phê","isCafe":true,"emoji":"☕","hours":"07:00 – 23:00","price":50,"priceRange":"Từ 50k (tham khảo)","priceEstimated":true,"amenities":["Học và làm việc","Yên tĩnh","Không gian chụp ảnh"],"dish":"Trà trái cây, bánh","source":"https://www.greensm.com/vn-vi/news/cafe-nga-tu-so-ha-noi","maps":"https://www.google.com/maps/place/Foglian+Coffee/@21.0074064,105.8175847,16z/data=!4m6!3m5!1s0x3135ad2665e70d2b:0x2ade90d81a687d81!8m2!3d21.007406!4d105.8219616!16s%2Fg%2F11j4sskb8p","note":"Nguồn giới thiệu không gian yên tĩnh để làm việc. Thông tin bài viết cần xác nhận lại trước khi đi.","reviews":[],"rating":null},{"id":"nts_3","name":"Laika Cafe","address":"64 Đường Láng, Đống Đa, Hà Nội","lat":21.0037638,"lng":105.8190804,"cuisine":"Cà phê","isCafe":true,"emoji":"☕","hours":"07:00 – 23:00","price":55,"priceRange":"Từ 55k (tham khảo)","priceEstimated":true,"amenities":["Học và làm việc","Yên tĩnh","Wi-Fi","Ổ cắm","Không gian chụp ảnh"],"dish":"Matcha latte, trà","source":"https://www.greensm.com/vn-vi/news/cafe-nga-tu-so-ha-noi","maps":"https://www.google.com/maps/place/Laika+Cafe/@21.0037638,105.8190804,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ad5075c91fb5:0xf02478b70ea852eb!8m2!3d21.0037638!4d105.8190804!16s%2Fg%2F11lkrtyztd","note":"Nguồn giới thiệu Wi-Fi, ổ cắm và chỗ ngồi làm việc. Nên hỏi lại trước khi đến. Thông tin bài viết cần xác nhận lại trước khi đi.","reviews":[],"rating":null},{"id":"nts_4","name":"Sam Rooftop Coffee","address":"212 Nguyễn Trãi, Thanh Xuân, Hà Nội","lat":20.9983299,"lng":105.8126203,"cuisine":"Cà phê","isCafe":true,"emoji":"☕","hours":"07:00 – 23:00","price":38,"priceRange":"Từ 38k (tham khảo)","priceEstimated":true,"amenities":["Học và làm việc","Yên tĩnh","Không gian chụp ảnh"],"dish":"Cà phê, trà","source":"https://www.greensm.com/vn-vi/news/cafe-nga-tu-so-ha-noi","maps":"https://www.google.com/maps/place/Sam+Rooftop+Coffee/@20.9983299,105.8126203,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ad83835abfcd:0x49b19d6cf9fccc76!8m2!3d20.9983299!4d105.8126203!16s%2Fg%2F11hf6lts31","note":"Nguồn giới thiệu khu ngồi học và làm việc. Thông tin bài viết cần xác nhận lại trước khi đi.","reviews":[],"rating":null},{"id":"nts_5","name":"Mermang Coffee & Tea","address":"Tầng 1 khu B, tòa Fafim, ngõ 19 Nguyễn Trãi, Thanh Xuân, Hà Nội","lat":21.0022299,"lng":105.8201185,"cuisine":"Cà phê","isCafe":true,"emoji":"☕","hours":"07:00 – 22:00","price":30,"priceRange":"Từ 30k (tham khảo)","priceEstimated":true,"amenities":["Wi-Fi","Điều hòa","Học và làm việc","Không gian chụp ảnh"],"dish":"Cà phê, trà","source":"https://www.greensm.com/vn-vi/news/cafe-nga-tu-so-ha-noi","maps":"https://www.google.com/maps/place/Mermang+Coffee+%26+Tea/@21.0022299,105.8201185,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ad45cf3fbb05:0xd282cf618745c7a1!8m2!3d21.0022299!4d105.8201185!16s%2Fg%2F11v3xkp2m1","note":"Tầng 1 khu B, tòa Fafim, ngõ 19 Nguyễn Trãi. Wi-Fi được liệt kê trên Foody. Thông tin bài viết cần xác nhận lại trước khi đi.","reviews":[],"rating":null},{"id":"nts_6","name":"Lẩu Đức Trọc Tây Sơn","address":"61 Nguyễn Văn Tuyết, Đống Đa, Hà Nội","lat":21.007562,"lng":105.8218914,"cuisine":"Nướng & Lẩu","isCafe":false,"emoji":"🍜","hours":"10:00 – 22:30","price":null,"priceRange":"Giá theo nhóm, xem ghi chú","priceEstimated":true,"amenities":[],"dish":"Lẩu bò, lẩu hải sản","source":"https://golook.vn/quan-an-nga-tu-so/","maps":"https://www.google.com/maps/place/L%E1%BA%A8U+%C4%90%E1%BB%A8C+TR%E1%BB%8CC+61+NGUY%E1%BB%84N+V%C4%82N+TUY%E1%BA%BET/@21.007567,105.8193165,897m/data=!3m2!1e3!4b1!4m6!3m5!1s0x3135ac6e176a0d91:0x61daf2e091855d3e!8m2!3d21.007562!4d105.8218914!16s%2Fg%2F11csqxfjlp","note":"Nguồn ghi giá 250–500k/nồi cho nhóm 2–4 người. Thông tin bài viết cần xác nhận lại trước khi đi.","reviews":[],"rating":null},{"id":"nts_7","name":"Lẩu Dê Nhất Ly","address":"1/167 Tây Sơn, Đống Đa, Hà Nội","lat":21.0105549,"lng":105.8254023,"cuisine":"Nướng & Lẩu","isCafe":false,"emoji":"🍜","hours":"11:00 – 22:00","price":null,"priceRange":"Giá theo nhóm, xem ghi chú","priceEstimated":true,"amenities":["Điều hòa"],"dish":"Lẩu dê, dê nướng","source":"https://golook.vn/quan-an-nga-tu-so/","maps":"https://www.google.com/maps/place/L%E1%BA%A9u+D%C3%AA+Nh%E1%BA%A5t+Ly/@20.9976175,105.7977601,7173m/data=!3m1!1e3!4m7!3m6!1s0x3135ab374d8bf959:0x59f2d8261d319f33!8m2!3d21.0105549!4d105.8254023!15sChVM4bqpdSBEw6ogTmjhuqV0IEx5wqAiA4gBAVoVIhNs4bqpdSBkw6ogbmjhuqV0IGx5kgEKcmVzdGF1cmFudOABAA!16s%2Fg%2F11txrndz4d","note":"Nguồn ghi giá 280–450k/nồi cho nhóm 2–4 người. Thông tin bài viết cần xác nhận lại trước khi đi.","reviews":[],"rating":null},{"id":"nts_8","name":"Lẩu Nướng GangBuk","address":"383 Trường Chinh, Thanh Xuân, Hà Nội","lat":21.0026149,"lng":105.8210934,"cuisine":"Nướng & Lẩu","isCafe":false,"emoji":"🍜","hours":"10:30 – 22:30","price":null,"priceRange":"Giá theo nhóm, xem ghi chú","priceEstimated":true,"amenities":[],"dish":"BBQ, lẩu kimchi","source":"https://golook.vn/quan-an-nga-tu-so/","maps":"https://www.google.com/maps/place/L%E1%BA%A9u+N%C6%B0%E1%BB%9Bng+GangBuk+-+383+Tr%C6%B0%E1%BB%9Dng+Chinh/@21.0026149,105.8163298,897m/data=!3m1!1e3!4m7!3m6!1s0x3135ab1c69de851d:0xae45baad0531f930!8m2!3d21.0026149!4d105.8210934!15sCitRdcOhbiBo4bqjaSBz4bqjbiDEkOG6uXAgWGluaCBuZ8OjIHTGsCBz4bufWi0iK3F1w6FuIGjhuqNpIHPhuqNuIMSR4bq5cCB4aW5oIG5nw6MgdMawIHPhu5-SAQpyZXN0YXVyYW50mgEkQ2hkRFNVaE5NRzluUzBWSlEwRm5TVVJLY2t4MlFXbG5SUkFC4AEA-gEECAAQKQ!16s%2Fg%2F11j1f3f8h9","note":"Nguồn ghi giá 350–700k/set cho nhóm 2–4 người. Thông tin bài viết cần xác nhận lại trước khi đi.","reviews":[],"rating":null},{"id":"nts_9","name":"Lẩu Ếch 4S","address":"167 Khương Trung, Thanh Xuân, Hà Nội","lat":20.9975687,"lng":105.8183597,"cuisine":"Nướng & Lẩu","isCafe":false,"emoji":"🍜","hours":"10:00 – 22:00","price":null,"priceRange":"Giá theo nhóm, xem ghi chú","priceEstimated":true,"amenities":[],"dish":"Lẩu ếch măng cay","source":"https://golook.vn/quan-an-nga-tu-so/","maps":"https://www.google.com/maps/place/L%E1%BA%A9u+%E1%BA%BEch+4S+Kh%C6%B0%C6%A1ng+Trung/@20.9975737,105.8157848,897m/data=!3m2!1e3!4b1!4m6!3m5!1s0x3135ac8fe9f2f0db:0xaa9da75ea91d0835!8m2!3d20.9975687!4d105.8183597!16s%2Fg%2F11hf44jj79","note":"Nguồn ghi giá 250–450k/nồi cho nhóm 2–4 người. Thông tin bài viết cần xác nhận lại trước khi đi.","reviews":[],"rating":null},{"id":"nts_10","name":"Ốc Bự Hải Phòng","address":"19 Đường Láng, Đống Đa, Hà Nội","lat":21.0031327,"lng":105.8189606,"cuisine":"Món Việt","isCafe":false,"emoji":"🍜","hours":"11:00 – 23:00","price":null,"priceRange":"Giá theo nhóm, xem ghi chú","priceEstimated":true,"amenities":[],"dish":"Hải sản, ốc","source":"https://golook.vn/quan-an-nga-tu-so/","maps":"https://www.google.com/maps/place/%E1%BB%90c+B%E1%BB%B1+H%E1%BA%A3i+Ph%C3%B2ng+-+19+%C4%90%C6%B0%E1%BB%9Dng+L%C3%A1ng/@21.0031321,105.8111762,1793m/data=!3m1!1e3!4m7!3m6!1s0x3135ad0027a917d9:0x1209a2bb269e31dd!8m2!3d21.0031327!4d105.8189606!15sChFxdcOhbiBo4bqjaSBz4bqjbloTIhFxdcOhbiBo4bqjaSBz4bqjbpIBCnJlc3RhdXJhbnTgAQA!16s%2Fg%2F11wc2rnv2j","note":"Nguồn ghi giá 300–600k cho nhóm 2–4 người. Thông tin bài viết cần xác nhận lại trước khi đi.","reviews":[],"rating":null},{"id":"nts_11","name":"Manwah Thái Hà","address":"1 Thái Hà, Đống Đa, Hà Nội","lat":21.009373,"lng":105.823618,"cuisine":"Nướng & Lẩu","isCafe":false,"emoji":"🍜","hours":"10:00 – 23:00","price":null,"priceRange":"Giá theo nhóm, xem ghi chú","priceEstimated":true,"amenities":[],"dish":"Lẩu Đài Loan","source":"https://golook.vn/quan-an-nga-tu-so/","maps":"https://www.google.com/maps/place/Manwah+Th%C3%A1i+H%C3%A0/@21.009378,105.8210431,897m/data=!3m2!1e3!4b1!4m6!3m5!1s0x3135ad81c6b2e801:0xc76ea8c62a241199!8m2!3d21.009373!4d105.823618!16s%2Fg%2F11fd6m85wq","note":"Nguồn ghi giá 300–600k/nồi cho nhóm 2–4 người. Thông tin bài viết cần xác nhận lại trước khi đi.","reviews":[],"rating":null},{"id":"nts_12","name":"Buffet Hải Sản Cửu Vân Long","address":"Viet Tower, 1 Thái Hà, Đống Đa, Hà Nội","lat":21.0095785,"lng":105.8236093,"cuisine":"Nướng & Lẩu","isCafe":false,"emoji":"🍜","hours":"11:00 – 22:00","price":414,"priceRange":"Khoảng 414k/người (tham khảo)","priceEstimated":true,"amenities":[],"dish":"Buffet hải sản","source":"https://golook.vn/quan-an-nga-tu-so/","maps":"https://www.google.com/maps/place/Buffet+H%E1%BA%A3i+S%E1%BA%A3n+C%E1%BB%ADu+V%C3%A2n+Long+Th%C3%A1i+H%C3%A0/@21.0098389,105.7994859,7172m/data=!3m1!1e3!4m7!3m6!1s0x3135ad1a9db076f1:0x5c63ef5048b9d703!8m2!3d21.0095785!4d105.8236093!15sCiJCdWZmZXQgSOG6o2kgU-G6o24gQ-G7rXUgVsOibiBMb25nWiQiImJ1ZmZldCBo4bqjaSBz4bqjbiBj4butdSB2w6JuIGxvbmeSARJzZWFmb29kX3Jlc3RhdXJhbnTgAQA!16s%2Fg%2F11pr2mbd65","note":"Giờ và giá theo nguồn tham khảo, có thể thay đổi. Thông tin bài viết cần xác nhận lại trước khi đi.","reviews":[],"rating":null},{"id":"nts_13","name":"Nhà hàng Mắt Á","address":"114 Nguyễn Văn Tuyết, Đống Đa, Hà Nội","lat":21.0097901,"lng":105.8200855,"cuisine":"Món Âu","isCafe":false,"emoji":"🍜","hours":"11:00 – 23:00","price":600,"priceRange":"Khoảng 600k/người (tham khảo)","priceEstimated":true,"amenities":[],"dish":"Món Âu Á","source":"https://golook.vn/quan-an-nga-tu-so/","maps":"https://www.google.com/maps/place/Nh%C3%A0+h%C3%A0ng+M%E1%BA%AFt+%C3%81/@21.0097951,105.8175106,897m/data=!3m2!1e3!4b1!4m6!3m5!1s0x3135ada6f0929147:0xf7fa131f40a595a6!8m2!3d21.0097901!4d105.8200855!16s%2Fg%2F11h_f5vv6q","note":"Giờ và giá theo nguồn tham khảo, có thể thay đổi. Thông tin bài viết cần xác nhận lại trước khi đi.","reviews":[],"rating":null},{"id":"nts_14","name":"Thai Koh Yam","address":"330 Thái Hà, Đống Đa, Hà Nội","lat":21.0155915,"lng":105.8169254,"cuisine":"Món Á","isCafe":false,"emoji":"🍜","hours":"10:00 – 22:00","price":350,"priceRange":"Khoảng 350k/người (tham khảo)","priceEstimated":true,"amenities":[],"dish":"Pad Thai, Tom Yum","source":"https://golook.vn/quan-an-nga-tu-so/","maps":"https://www.google.com/maps/place/B%E1%BA%BFp+Th%C3%A1i+Koh+Yam+-+Th%C3%A1i+H%C3%A0/@21.0124873,105.7909272,7172m/data=!3m1!1e3!4m7!3m6!1s0x3135ab9e20af1403:0xe4edab19ca69e877!8m2!3d21.0155915!4d105.8169254!15sCgxUaGFpIEtvaCBZYW0iA4gBAVoOIgx0aGFpIGtvaCB5YW2SAQ90aGFpX3Jlc3RhdXJhbnTgAQA!16s%2Fg%2F11ghp_zchm","note":"Giờ và giá theo nguồn tham khảo, có thể thay đổi. Thông tin bài viết cần xác nhận lại trước khi đi.","reviews":[],"rating":null}];
+const HUST_PLACES = [{"name":"Nem Nướng Nha Trang – Hắt 2 Ô","address":"07A Y9 Ngõ Tự Do, Trần Đại Nghĩa, Hà Nội","lat":20.9982958,"lng":105.8463057,"cuisine":"Món Việt","hours":"09:15 – 21:30","price":45,"dish":"Nem nướng","maps":"https://www.google.com/maps/place/Ng.+213+P.+Tr%E1%BA%A7n+%C4%90%E1%BA%A1i+Ngh%C4%A9a,+%C4%90%E1%BB%93ng+T%C3%A2m,+Hai+B%C3%A0+Tr%C6%B0ng,+H%C3%A0+N%E1%BB%99i,+Vi%E1%BB%87t+Nam/@20.9982964,105.8463406,19z/data=!4m6!3m5!1s0x3135ac719017f853:0x9ecb87ffcef8c2d9!8m2!3d20.9982958!4d105.8463057!16s%2Fg%2F11lfq7gygv","id":"hust_new_0","isCafe":false,"emoji":"🍜","priceRange":"Từ 45k (tham khảo)","priceEstimated":true,"amenities":[],"source":"https://www.greensm.com/vn-vi/news/an-vay-bach-kinh-xay","note":"Địa chỉ, giờ và giá theo bài tham khảo, có thể thay đổi. Nên xác nhận trước khi đến.","reviews":[],"rating":null},{"name":"Bún riêu tóp mỡ mọc giòn cô Hương Béo","address":"Ngõ 622 Minh Khai, Hà Nội","lat":20.9972388,"lng":105.8711358,"cuisine":"Bún","hours":"06:00 – 22:00","price":40,"dish":"Bún riêu","maps":"https://www.google.com/maps/place/B%C3%BAn+ri%C3%AAu+C%C3%B4+H%C6%B0%C6%A1ng+B%C3%A9o+-+Minh+Khai+H%C3%A0+N%E1%BB%99i/@20.9858622,105.7430783,12386m/data=!3m1!1e3!4m6!3m5!1s0x3135ad2328041507:0x4073473a24ae3cab!8m2!3d20.9972388!4d105.8711358!16s%2Fg%2F11q_kqqqvs","id":"hust_new_1","isCafe":false,"emoji":"🍜","priceRange":"Từ 40k (tham khảo)","priceEstimated":true,"amenities":[],"source":"https://www.greensm.com/vn-vi/news/an-vay-bach-kinh-xay","note":"Địa chỉ, giờ và giá theo bài tham khảo, có thể thay đổi. Nên xác nhận trước khi đến.","reviews":[],"rating":null},{"name":"Cơm Thố Bách Khoa","address":"157 Trần Đại Nghĩa, Hà Nội","lat":21.0011896,"lng":105.8453999,"cuisine":"Cơm","hours":"10:00 – 14:50, 17:00 – 21:15","price":25,"dish":"Cơm thố","maps":"https://www.google.com/maps/place/C%C6%A1m+th%E1%BB%91+B%C3%81CH+KHOA+-+Tr%E1%BA%A7n+%C4%90%E1%BA%A1i+Ngh%C4%A9a/@21.0011896,105.8454992,3096m/data=!3m1!1e3!4m7!3m6!1s0x3135ada854c0b6e7:0x4776ed21284a00bb!8m2!3d21.0011896!4d105.8453999!15sCiRDxqFtIFRo4buRIELDoWNoIEtob2EgaGFpIGLDoCB0csawbmdaJiIkY8ahbSB0aOG7kSBiw6FjaCBraG9hIGhhaSBiw6AgdHLGsG5nkgEKcmVzdGF1cmFudOABAA!16s%2Fg%2F11frvqm51x","id":"hust_new_2","isCafe":false,"emoji":"🍜","priceRange":"Từ 25k (tham khảo)","priceEstimated":true,"amenities":[],"source":"https://www.greensm.com/vn-vi/news/an-vay-bach-kinh-xay","note":"Địa chỉ, giờ và giá theo bài tham khảo, có thể thay đổi. Nên xác nhận trước khi đến.","reviews":[],"rating":null},{"name":"Quẩy nóng Hải Quẩy","address":"109 E7 Tạ Quang Bửu, Hà Nội","lat":21.0015572,"lng":105.8492919,"cuisine":"Ăn vặt","hours":"08:00 – 22:00","price":15,"dish":"Quẩy","maps":"https://www.google.com/maps/place/H%E1%BA%A2I+QU%E1%BA%A8Y/@21.0015572,105.8492919,774m/data=!3m2!1e3!4b1!4m6!3m5!1s0x3135ad1e68e6fcb5:0xe46ff12ee59e851e!8m2!3d21.0015572!4d105.8492919!16s%2Fg%2F11jlqm647n","id":"hust_new_3","isCafe":false,"emoji":"🍜","priceRange":"Từ 15k (tham khảo)","priceEstimated":true,"amenities":[],"source":"https://www.greensm.com/vn-vi/news/an-vay-bach-kinh-xay","note":"Địa chỉ, giờ và giá theo bài tham khảo, có thể thay đổi. Nên xác nhận trước khi đến.","reviews":[],"rating":null},{"name":"Ngọc Thạch Quán","address":"07 K6A Ngõ 48 Tạ Quang Bửu, Hà Nội","lat":21.000568,"lng":105.8483714,"cuisine":"Ăn vặt","hours":"10:00 – 18:30","price":16,"dish":"Chè, sữa chua","maps":"https://www.google.com/maps/place/Ng%E1%BB%8Dc+Th%E1%BA%A1ch+qu%C3%A1n/@21.000568,105.8483714,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ac7394fd6ee9:0x4632c3bdc8d6ad1e!8m2!3d21.000568!4d105.8483714!16s%2Fg%2F11csq8w6tv","id":"hust_new_4","isCafe":false,"emoji":"🍜","priceRange":"Từ 16k (tham khảo)","priceEstimated":true,"amenities":[],"source":"https://www.greensm.com/vn-vi/news/an-vay-bach-kinh-xay","note":"Địa chỉ, giờ và giá theo bài tham khảo, có thể thay đổi. Nên xác nhận trước khi đến.","reviews":[],"rating":null},{"name":"Tòm Tem Quán","address":"7 ngõ 27 Đại Cồ Việt, Hà Nội","lat":21.0073479,"lng":105.8489611,"cuisine":"Ăn vặt","hours":"10:00 – 22:00","price":20,"dish":"Bánh tráng","maps":"https://www.google.com/maps/place/7+Ng.+27+%C4%90.+%C4%90%E1%BA%A1i+C%E1%BB%93+Vi%E1%BB%87t,+C%E1%BA%A7u+D%E1%BB%81n,+Hai+B%C3%A0+Tr%C6%B0ng,+H%C3%A0+N%E1%BB%99i,+Vi%E1%BB%87t+Nam/@21.0073479,105.8489611,19z/data=!3m1!4b1!4m6!3m5!1s0x3135ac758643e171:0x8ec12da04456bd09!8m2!3d21.0073479!4d105.8489611!16s%2Fg%2F11fmfk1lp5","id":"hust_new_5","isCafe":false,"emoji":"🍜","priceRange":"Từ 20k (tham khảo)","priceEstimated":true,"amenities":[],"source":"https://www.greensm.com/vn-vi/news/an-vay-bach-kinh-xay","note":"Địa chỉ, giờ và giá theo bài tham khảo, có thể thay đổi. Nên xác nhận trước khi đến.","reviews":[],"rating":null},{"name":"Nộm Bò Khô Quán Dũng","address":"Cuối ngõ 48 Tạ Quang Bửu, Hà Nội","lat":21.000792,"lng":105.848844,"cuisine":"Món Việt","hours":"15:00 – 18:00","price":15,"dish":"Nộm bò khô","maps":"https://www.google.com/maps/place/Ng.+48+P.+T%E1%BA%A1+Quang+B%E1%BB%ADu,+Khu+t%E1%BA%ADp+th%E1%BB%83+B%C3%A1ch+Khoa,+B%C3%A1ch+Khoa,+Hai+B%C3%A0+Tr%C6%B0ng,+H%C3%A0+N%E1%BB%99i,+Vi%E1%BB%87t+Nam/@21.0008411,105.8489352,21z/data=!4m6!3m5!1s0x3135ac739b2f9a5b:0x633c60eec20a2bc2!8m2!3d21.000792!4d105.848844!16s%2Fg%2F12lk8j5dd","id":"hust_new_6","isCafe":false,"emoji":"🍜","priceRange":"Từ 15k (tham khảo)","priceEstimated":true,"amenities":[],"source":"https://www.greensm.com/vn-vi/news/an-vay-bach-kinh-xay","note":"Địa chỉ, giờ và giá theo bài tham khảo, có thể thay đổi. Nên xác nhận trước khi đến.","reviews":[],"rating":null},{"name":"Bánh cuốn Hà Anh","address":"101 K10B Nguyễn Hiền, Hà Nội","lat":21.0009509,"lng":105.8472055,"cuisine":"Bánh cuốn","hours":"Cần xác nhận","price":25,"dish":"Bánh cuốn","maps":"https://www.google.com/maps/place/H%C3%A0+Anh:+B%C3%A1nh+Cu%E1%BB%91n+N%C3%B3ng,+G%C3%A0+T%E1%BA%A7n,+M%E1%BB%B3+G%C3%A0+T%E1%BA%A7n/@21.0009509,105.8472055,17z/data=!3m1!4b1!4m6!3m5!1s0x3135abd939b62681:0xcbb42a5a8e97dd74!8m2!3d21.0009509!4d105.8472055!16s%2Fg%2F11v6d6gwxg","id":"hust_new_7","isCafe":false,"emoji":"🍜","priceRange":"Từ 25k (tham khảo)","priceEstimated":true,"amenities":[],"source":"https://www.greensm.com/vn-vi/news/an-vay-bach-kinh-xay","note":"Địa chỉ, giờ và giá theo bài tham khảo, có thể thay đổi. Nên xác nhận trước khi đến.","reviews":[],"rating":null},{"name":"Chẩn Coffee","address":"101 Nguyễn Hiền, Hà Nội","lat":21.0005433,"lng":105.8467859,"cuisine":"Cà phê","hours":"08:00 – 23:00","price":25,"dish":"Cà phê, trà","maps":"https://www.google.com/maps/place/Ch%E1%BA%A9n+Coffee/@21.0005433,105.844211,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ad41028fac53:0x471a536c3c56fe67!8m2!3d21.0005433!4d105.8467859!16s%2Fg%2F11pz4dvfc_","id":"hust_new_8","isCafe":true,"emoji":"☕","priceRange":"Từ 25k (tham khảo)","priceEstimated":true,"amenities":["Học và làm việc","Yên tĩnh","Ổ cắm"],"source":"https://www.greensm.com/vn-vi/news/quan-cafe-khu-bach-kinh-xay-ha-noi","note":"Địa chỉ, giờ và giá theo bài tham khảo, có thể thay đổi. Nên xác nhận trước khi đến.","reviews":[],"rating":null},{"name":"Kàffe Cay Xang","address":"101 E5 ngõ 29 Tạ Quang Bửu, Hà Nội","lat":21.0020244,"lng":105.8493098,"cuisine":"Cà phê","hours":"07:00 – 23:00","price":30,"dish":"Cà phê, trà","maps":"https://www.google.com/maps/place/K%C3%A0ffe+Cay+Xang/@21.0020244,105.8493098,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ac747fc00317:0x8b63c16063b621a8!8m2!3d21.0020244!4d105.8493098!16s%2Fg%2F11b7yv3wx5","id":"hust_new_9","isCafe":true,"emoji":"☕","priceRange":"Từ 30k (tham khảo)","priceEstimated":true,"amenities":["Học và làm việc","Yên tĩnh","Ổ cắm","Gửi xe thuận tiện"],"source":"https://www.greensm.com/vn-vi/news/quan-cafe-khu-bach-kinh-xay-ha-noi","note":"Địa chỉ, giờ và giá theo bài tham khảo, có thể thay đổi. Nên xác nhận trước khi đến.","reviews":[],"rating":null},{"name":"Urban Station Coffee","address":"22 Tạ Quang Bửu, Hà Nội","lat":21.0072921,"lng":105.8474111,"cuisine":"Cà phê","hours":"07:30 – 23:00","price":24,"dish":"Cà phê, trà","maps":"https://www.google.com/maps/place/Urban+Station+Coffee/@21.0072921,105.8474111,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ac75f0ab8295:0x18569be8a3bef6bb!8m2!3d21.0072921!4d105.8474111!16s%2Fg%2F11c1tj3yyj","id":"hust_new_10","isCafe":true,"emoji":"☕","priceRange":"Từ 24k (tham khảo)","priceEstimated":true,"amenities":["Học và làm việc","Yên tĩnh","Điều hòa"],"source":"https://www.greensm.com/vn-vi/news/quan-cafe-khu-bach-kinh-xay-ha-noi","note":"Địa chỉ, giờ và giá theo bài tham khảo, có thể thay đổi. Nên xác nhận trước khi đến.","reviews":[],"rating":null},{"name":"D’ Vinci Coffee & Tea","address":"108 E2 ngõ 27 Tạ Quang Bửu, Hà Nội","lat":21.0027427,"lng":105.8497238,"cuisine":"Cà phê","hours":"07:30 – 23:00","price":28,"dish":"Cà phê, trà","maps":"https://www.google.com/maps/place/D'+Vinci+Coffee+%26+Tea/@21.0027427,105.8497238,17z/data=!3m1!4b1!4m6!3m5!1s0x3135addab02c4833:0xe2ad0b6710aa127!8m2!3d21.0027427!4d105.8497238!16s%2Fg%2F11jxstxvdv","id":"hust_new_11","isCafe":true,"emoji":"☕","priceRange":"Từ 28k (tham khảo)","priceEstimated":true,"amenities":[],"source":"https://www.greensm.com/vn-vi/news/quan-cafe-khu-bach-kinh-xay-ha-noi","note":"Địa chỉ, giờ và giá theo bài tham khảo, có thể thay đổi. Nên xác nhận trước khi đến.","reviews":[],"rating":null},{"name":"Đông Tây Cafe – Sách","address":"103 K2 ngõ 48 Tạ Quang Bửu, Hà Nội","lat":21.0008669,"lng":105.8487706,"cuisine":"Cà phê","hours":"07:00 – 22:00","price":25,"dish":"Cà phê, trà","maps":"https://www.google.com/maps/place/%C4%90%C3%B4ng+T%C3%A2y+Cafe+S%C3%A1ch+T%E1%BA%A1+Quang+B%E1%BB%ADu/@21.0008669,105.8461957,17z/data=!3m1!4b1!4m6!3m5!1s0x3135adafc82d42e5:0x347ac409826f95a!8m2!3d21.0008669!4d105.8487706!16s%2Fg%2F11q1dhypdg","id":"hust_new_12","isCafe":true,"emoji":"☕","priceRange":"Từ 25k (tham khảo)","priceEstimated":true,"amenities":["Học và làm việc","Yên tĩnh"],"source":"https://www.greensm.com/vn-vi/news/quan-cafe-khu-bach-kinh-xay-ha-noi","note":"Địa chỉ, giờ và giá theo bài tham khảo, có thể thay đổi. Nên xác nhận trước khi đến.","reviews":[],"rating":null},{"name":"Homie Coffee","address":"5 ngõ 30 Tạ Quang Bửu, Hà Nội","lat":21.0065709,"lng":105.8456911,"cuisine":"Cà phê","hours":"07:30 – 22:00","price":30,"dish":"Cà phê, trà","maps":"https://www.google.com/maps/place/Homie+Coffee/@21.0065709,105.8456911,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ad582b561cc7:0xa1b832cd1c32a58e!8m2!3d21.0065709!4d105.8456911!16s%2Fg%2F11nnvcgvq2","id":"hust_new_13","isCafe":true,"emoji":"☕","priceRange":"Từ 30k (tham khảo)","priceEstimated":true,"amenities":["Không gian chụp ảnh"],"source":"https://www.greensm.com/vn-vi/news/quan-cafe-khu-bach-kinh-xay-ha-noi","note":"Địa chỉ, giờ và giá theo bài tham khảo, có thể thay đổi. Nên xác nhận trước khi đến.","reviews":[],"rating":null},{"name":"Maxx Cafe","address":"119 Trần Đại Nghĩa, Hà Nội","lat":21.0023875,"lng":105.8448872,"cuisine":"Cà phê","hours":"07:00 – 23:00","price":40,"dish":"Cà phê, trà","maps":"https://www.google.com/maps/place/Maxx+Cafe/@21.0023875,105.8423123,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ac76cc981fb1:0xf0771b1e41d9f3b5!8m2!3d21.0023875!4d105.8448872!16s%2Fg%2F1jkwq0w7w","id":"hust_new_14","isCafe":true,"emoji":"☕","priceRange":"Từ 40k (tham khảo)","priceEstimated":true,"amenities":[],"source":"https://www.greensm.com/vn-vi/news/quan-cafe-khu-bach-kinh-xay-ha-noi","note":"Địa chỉ, giờ và giá theo bài tham khảo, có thể thay đổi. Nên xác nhận trước khi đến.","reviews":[],"rating":null},{"name":"MONO Coffee Lab – Vân Hồ","address":"19 ngõ 55 Vân Hồ 2, Hà Nội","lat":21.010443,"lng":105.8466142,"cuisine":"Cà phê","hours":"07:00 – 22:30","price":30,"dish":"Cà phê, trà","maps":"https://www.google.com/maps/place/MONO+Coffee+Lab+-+V%C3%A2n+H%E1%BB%93/@21.010443,105.8466142,17z/data=!3m1!4b1!4m6!3m5!1s0x3135abc350a3e511:0x59896141bfcce56c!8m2!3d21.010443!4d105.8466142!16s%2Fg%2F11jdczytbt","id":"hust_new_15","isCafe":true,"emoji":"☕","priceRange":"Từ 30k (tham khảo)","priceEstimated":true,"amenities":["Không gian chụp ảnh","Gửi xe thuận tiện"],"source":"https://www.greensm.com/vn-vi/news/quan-cafe-khu-bach-kinh-xay-ha-noi","note":"Địa chỉ, giờ và giá theo bài tham khảo, có thể thay đổi. Nên xác nhận trước khi đến.","reviews":[],"rating":null},{"name":"Lousie de café","address":"Nguyễn Hiền, Bách Khoa, Hà Nội","lat":21.0006585,"lng":105.8456859,"cuisine":"Cà phê","hours":"08:00 – 23:00","price":40,"dish":"Cà phê, trà","maps":"https://www.google.com/maps/place/Lousie+de+caf%C3%A9/@21.0006585,105.8456859,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ad7c10629537:0x41f1a0d297501414!8m2!3d21.0006585!4d105.8456859!16s%2Fg%2F11rmrxt8xg","id":"hust_new_16","isCafe":true,"emoji":"☕","priceRange":"Từ 40k (tham khảo)","priceEstimated":true,"amenities":["Gửi xe thuận tiện"],"source":"https://www.greensm.com/vn-vi/news/quan-cafe-khu-bach-kinh-xay-ha-noi","note":"Địa chỉ, giờ và giá theo bài tham khảo, có thể thay đổi. Nên xác nhận trước khi đến.","reviews":[],"rating":null}];
+const HUST_RESEARCH = [{"id":"hust_research_0","name":"Phở Cường Bách Khoa","address":"111 K6A ngõ 48 Tạ Quang Bửu, Hà Nội","lat":21.00071745,"lng":105.84857099999999,"cuisine":"Phở","foodTags":["Phở"],"isCafe":false,"emoji":"🍜","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Phở","approximateLocation":true,"source":"https://www.foody.vn/ha-noi/pho-cuong-bach-khoa-pho-bo-ta-quang-buu.e42v6c","maps":"https://www.google.com/maps/search/?api=1&query=Ph%E1%BB%9F%20C%C6%B0%E1%BB%9Dng%20B%C3%A1ch%20Khoa%2C%20111%20K6A%20ng%C3%B5%2048%20T%E1%BA%A1%20Quang%20B%E1%BB%ADu%2C%20H%C3%A0%20N%E1%BB%99i","note":"Ghim gần đúng theo khu vực địa chỉ. Mở Google Maps để xác nhận vị trí và giờ bán.","amenities":[],"reviews":[],"rating":null},{"id":"hust_research_1","name":"Phở Long – Bách Khoa","address":"105 K9 Nguyễn Hiền, Hà Nội","lat":21.000712999999998,"lng":105.84705550000001,"cuisine":"Phở","foodTags":["Phở"],"isCafe":false,"emoji":"🍜","price":30,"priceRange":"30k – 55k (tham khảo)","priceEstimated":true,"hours":"","dish":"Phở","approximateLocation":true,"source":"https://www.foody.vn/ha-noi/pho-long-bach-khoa","maps":"https://www.google.com/maps/search/?api=1&query=Ph%E1%BB%9F%20Long%20%E2%80%93%20B%C3%A1ch%20Khoa%2C%20105%20K9%20Nguy%E1%BB%85n%20Hi%E1%BB%81n%2C%20H%C3%A0%20N%E1%BB%99i","note":"Ghim gần đúng theo khu vực địa chỉ. Mở Google Maps để xác nhận vị trí và giờ bán.","amenities":[],"reviews":[],"rating":null},{"id":"hust_research_2","name":"Phở Bò 75","address":"75 Trần Đại Nghĩa, Hà Nội","lat":21.0023875,"lng":105.8448872,"cuisine":"Phở","foodTags":["Phở"],"isCafe":false,"emoji":"🍜","price":25,"priceRange":"25k – 50k (tham khảo)","priceEstimated":true,"hours":"","dish":"Phở","approximateLocation":true,"source":"https://www.foody.vn/ha-noi/pho-bo-75-tran-dai-nghia","maps":"https://www.google.com/maps/search/?api=1&query=Ph%E1%BB%9F%20B%C3%B2%2075%2C%2075%20Tr%E1%BA%A7n%20%C4%90%E1%BA%A1i%20Ngh%C4%A9a%2C%20H%C3%A0%20N%E1%BB%99i","note":"Ghim gần đúng theo khu vực địa chỉ. Mở Google Maps để xác nhận vị trí và giờ bán.","amenities":[],"reviews":[],"rating":null},{"id":"hust_research_3","name":"Thành – Phở Bò & Bún Miến Ngan","address":"116 Trần Đại Nghĩa, Hà Nội","lat":21.0023875,"lng":105.8448872,"cuisine":"Phở","foodTags":["Phở"],"isCafe":false,"emoji":"🍜","price":30,"priceRange":"30k – 60k (tham khảo)","priceEstimated":true,"hours":"","dish":"Phở","approximateLocation":true,"source":"https://www.foody.vn/ha-noi/thanh-pho-bo-bun-mien-ngan","maps":"https://www.google.com/maps/search/?api=1&query=Th%C3%A0nh%20%E2%80%93%20Ph%E1%BB%9F%20B%C3%B2%20%26%20B%C3%BAn%20Mi%E1%BA%BFn%20Ngan%2C%20116%20Tr%E1%BA%A7n%20%C4%90%E1%BA%A1i%20Ngh%C4%A9a%2C%20H%C3%A0%20N%E1%BB%99i","note":"Ghim gần đúng theo khu vực địa chỉ. Mở Google Maps để xác nhận vị trí và giờ bán.","amenities":[],"reviews":[],"rating":null},{"id":"hust_research_4","name":"Bún Ốc – Tạ Quang Bửu","address":"107 K2 Bách Khoa, Tạ Quang Bửu, Hà Nội","lat":21.0012962,"lng":105.8488406,"cuisine":"Bún","foodTags":["Bún"],"isCafe":false,"emoji":"🍜","price":20,"priceRange":"20k – 50k (tham khảo)","priceEstimated":true,"hours":"","dish":"Bún","approximateLocation":true,"source":"https://www.foody.vn/ha-noi/bun-oc-ta-quang-buu","maps":"https://www.google.com/maps/search/?api=1&query=B%C3%BAn%20%E1%BB%90c%20%E2%80%93%20T%E1%BA%A1%20Quang%20B%E1%BB%ADu%2C%20107%20K2%20B%C3%A1ch%20Khoa%2C%20T%E1%BA%A1%20Quang%20B%E1%BB%ADu%2C%20H%C3%A0%20N%E1%BB%99i","note":"Ghim gần đúng theo khu vực địa chỉ. Mở Google Maps để xác nhận vị trí và giờ bán.","amenities":[],"reviews":[],"rating":null},{"id":"hust_research_5","name":"Bún Cá Thái Bình","address":"27 Kiot 11 Tạ Quang Bửu, Hà Nội","lat":21.0012962,"lng":105.8488406,"cuisine":"Bún","foodTags":["Bún"],"isCafe":false,"emoji":"🍜","price":30,"priceRange":"30k – 50k (tham khảo)","priceEstimated":true,"hours":"","dish":"Bún","approximateLocation":true,"source":"https://www.foody.vn/ha-noi/bun-ca-thai-binh-ta-quang-buu","maps":"https://www.google.com/maps/search/?api=1&query=B%C3%BAn%20C%C3%A1%20Th%C3%A1i%20B%C3%ACnh%2C%2027%20Kiot%2011%20T%E1%BA%A1%20Quang%20B%E1%BB%ADu%2C%20H%C3%A0%20N%E1%BB%99i","note":"Ghim gần đúng theo khu vực địa chỉ. Mở Google Maps để xác nhận vị trí và giờ bán.","amenities":[],"reviews":[],"rating":null},{"id":"hust_research_6","name":"Bún Ngon Atom","address":"37 Tạ Quang Bửu, Hà Nội","lat":21.0012962,"lng":105.8488406,"cuisine":"Bún","foodTags":["Bún"],"isCafe":false,"emoji":"🍜","price":10,"priceRange":"10k – 45k (tham khảo)","priceEstimated":true,"hours":"","dish":"Bún","approximateLocation":true,"source":"https://www.foody.vn/ha-noi/bun-ngon-ta-quang-buu","maps":"https://www.google.com/maps/search/?api=1&query=B%C3%BAn%20Ngon%20Atom%2C%2037%20T%E1%BA%A1%20Quang%20B%E1%BB%ADu%2C%20H%C3%A0%20N%E1%BB%99i","note":"Ghim gần đúng theo khu vực địa chỉ. Mở Google Maps để xác nhận vị trí và giờ bán.","amenities":[],"reviews":[],"rating":null},{"id":"hust_research_7","name":"Bún riêu tóp mỡ Huyền Anh","address":"179 Trần Đại Nghĩa, Hà Nội","lat":21.0011896,"lng":105.8453999,"cuisine":"Bún","foodTags":["Bún"],"isCafe":false,"emoji":"🍜","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Bún","approximateLocation":true,"source":"https://dantri.com.vn/du-lich/cam-100000-dong-an-gi-ngon-o-khu-bach-kinh-xay-20261030101047577.htm","maps":"https://www.google.com/maps/search/?api=1&query=B%C3%BAn%20ri%C3%AAu%20t%C3%B3p%20m%E1%BB%A1%20Huy%E1%BB%81n%20Anh%2C%20179%20Tr%E1%BA%A7n%20%C4%90%E1%BA%A1i%20Ngh%C4%A9a%2C%20H%C3%A0%20N%E1%BB%99i","note":"Ghim gần đúng theo khu vực địa chỉ. Mở Google Maps để xác nhận vị trí và giờ bán.","amenities":[],"reviews":[],"rating":null},{"id":"hust_research_8","name":"Cơm Thố Bách Khoa – cơ sở 2","address":"111 K2 ngõ 48 Tạ Quang Bửu, Hà Nội","lat":21.00071745,"lng":105.84857099999999,"cuisine":"Cơm","foodTags":["Cơm"],"isCafe":false,"emoji":"🍜","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Cơm","approximateLocation":true,"source":"https://comthobachkhoa.com.vn/he-thong-cua-hang/","maps":"https://www.google.com/maps/search/?api=1&query=C%C6%A1m%20Th%E1%BB%91%20B%C3%A1ch%20Khoa%20%E2%80%93%20c%C6%A1%20s%E1%BB%9F%202%2C%20111%20K2%20ng%C3%B5%2048%20T%E1%BA%A1%20Quang%20B%E1%BB%ADu%2C%20H%C3%A0%20N%E1%BB%99i","note":"Ghim gần đúng theo khu vực địa chỉ. Mở Google Maps để xác nhận vị trí và giờ bán.","amenities":[],"reviews":[],"rating":null},{"id":"hust_research_9","name":"Cơm Ngon Nhà Ăn A1-5 Bách Khoa","address":"2 ngõ 15 Tạ Quang Bửu, Hà Nội","lat":21.0012962,"lng":105.8488406,"cuisine":"Cơm","foodTags":["Cơm"],"isCafe":false,"emoji":"🍜","price":35,"priceRange":"35k – 50k (tham khảo)","priceEstimated":true,"hours":"","dish":"Cơm","approximateLocation":true,"source":"https://www.foody.vn/ha-noi/nha-an-a1-5-bach-khoa","maps":"https://www.google.com/maps/search/?api=1&query=C%C6%A1m%20Ngon%20Nh%C3%A0%20%C4%82n%20A1-5%20B%C3%A1ch%20Khoa%2C%202%20ng%C3%B5%2015%20T%E1%BA%A1%20Quang%20B%E1%BB%ADu%2C%20H%C3%A0%20N%E1%BB%99i","note":"Ghim gần đúng theo khu vực địa chỉ. Mở Google Maps để xác nhận vị trí và giờ bán.","amenities":[],"reviews":[],"rating":null},{"id":"hust_research_10","name":"Cơm Gà Q35","address":"25 ngõ 317 Trần Đại Nghĩa, Hà Nội","lat":21.0011896,"lng":105.8453999,"cuisine":"Cơm","foodTags":["Cơm"],"isCafe":false,"emoji":"🍜","price":15,"priceRange":"15k – 50k (tham khảo)","priceEstimated":true,"hours":"","dish":"Cơm","approximateLocation":true,"source":"https://www.foody.vn/ha-noi/com-ga-q35-tran-dai-nghia","maps":"https://www.google.com/maps/search/?api=1&query=C%C6%A1m%20G%C3%A0%20Q35%2C%2025%20ng%C3%B5%20317%20Tr%E1%BA%A7n%20%C4%90%E1%BA%A1i%20Ngh%C4%A9a%2C%20H%C3%A0%20N%E1%BB%99i","note":"Ghim gần đúng theo khu vực địa chỉ. Mở Google Maps để xác nhận vị trí và giờ bán.","amenities":[],"reviews":[],"rating":null},{"id":"hust_research_11","name":"Cơm Tự Chọn Bách Khoa","address":"3A Tạ Quang Bửu, Hà Nội","lat":21.0012962,"lng":105.8488406,"cuisine":"Cơm","foodTags":["Cơm"],"isCafe":false,"emoji":"🍜","price":30,"priceRange":"30k – 50k (tham khảo)","priceEstimated":true,"hours":"","dish":"Cơm","approximateLocation":true,"source":"https://www.foody.vn/ha-noi/com-tu-chon-bach-khoa-ta-quang-buu","maps":"https://www.google.com/maps/search/?api=1&query=C%C6%A1m%20T%E1%BB%B1%20Ch%E1%BB%8Dn%20B%C3%A1ch%20Khoa%2C%203A%20T%E1%BA%A1%20Quang%20B%E1%BB%ADu%2C%20H%C3%A0%20N%E1%BB%99i","note":"Ghim gần đúng theo khu vực địa chỉ. Mở Google Maps để xác nhận vị trí và giờ bán.","amenities":[],"reviews":[],"rating":null},{"id":"hust_research_12","name":"Cơm Gà Giòn Booby","address":"28 ngõ 183 Trần Đại Nghĩa, Hà Nội","lat":21.0011896,"lng":105.8453999,"cuisine":"Cơm","foodTags":["Cơm"],"isCafe":false,"emoji":"🍜","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Cơm","approximateLocation":true,"source":"https://www.foody.vn/ha-noi/banh-mi-kep-cha-bo-booby-tran-dai-nghia","maps":"https://www.google.com/maps/search/?api=1&query=C%C6%A1m%20G%C3%A0%20Gi%C3%B2n%20Booby%2C%2028%20ng%C3%B5%20183%20Tr%E1%BA%A7n%20%C4%90%E1%BA%A1i%20Ngh%C4%A9a%2C%20H%C3%A0%20N%E1%BB%99i","note":"Ghim gần đúng theo khu vực địa chỉ. Mở Google Maps để xác nhận vị trí và giờ bán.","amenities":[],"reviews":[],"rating":null},{"id":"hust_research_13","name":"Xuân Food – Mì Trộn","address":"5 ngõ 17 Tạ Quang Bửu, Hà Nội","lat":21.00382135,"lng":105.84791190000001,"cuisine":"Mì","foodTags":["Mì"],"isCafe":false,"emoji":"🍜","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Mì","approximateLocation":true,"source":"https://food.be.com.vn/ha-noi/xuan-food-mi-tron-indomie-ta-quang-buu-40268","maps":"https://www.google.com/maps/search/?api=1&query=Xu%C3%A2n%20Food%20%E2%80%93%20M%C3%AC%20Tr%E1%BB%99n%2C%205%20ng%C3%B5%2017%20T%E1%BA%A1%20Quang%20B%E1%BB%ADu%2C%20H%C3%A0%20N%E1%BB%99i","note":"Ghim gần đúng theo khu vực địa chỉ. Mở Google Maps để xác nhận vị trí và giờ bán.","amenities":[],"reviews":[],"rating":null},{"id":"hust_research_14","name":"Mì Trộn Indomie – 53 Tạ Quang Bửu","address":"53 Tạ Quang Bửu, Hà Nội","lat":21.0012962,"lng":105.8488406,"cuisine":"Mì","foodTags":["Mì"],"isCafe":false,"emoji":"🍜","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Mì","approximateLocation":true,"source":"https://www.foody.vn/ha-noi/mi-tron-indomie-53-ta-quang-buu","maps":"https://www.google.com/maps/search/?api=1&query=M%C3%AC%20Tr%E1%BB%99n%20Indomie%20%E2%80%93%2053%20T%E1%BA%A1%20Quang%20B%E1%BB%ADu%2C%2053%20T%E1%BA%A1%20Quang%20B%E1%BB%ADu%2C%20H%C3%A0%20N%E1%BB%99i","note":"Ghim gần đúng theo khu vực địa chỉ. Mở Google Maps để xác nhận vị trí và giờ bán.","amenities":[],"reviews":[],"rating":null},{"id":"hust_research_15","name":"Mỳ Cay Yến Linh","address":"22 ngõ 183 Trần Đại Nghĩa, Hà Nội","lat":21.0011896,"lng":105.8453999,"cuisine":"Mì","foodTags":["Mì"],"isCafe":false,"emoji":"🍜","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Mì","approximateLocation":true,"source":"https://food.be.com.vn/ha-noi/my-cay-yen-linh-tran-dai-nghia-131591","maps":"https://www.google.com/maps/search/?api=1&query=M%E1%BB%B3%20Cay%20Y%E1%BA%BFn%20Linh%2C%2022%20ng%C3%B5%20183%20Tr%E1%BA%A7n%20%C4%90%E1%BA%A1i%20Ngh%C4%A9a%2C%20H%C3%A0%20N%E1%BB%99i","note":"Ghim gần đúng theo khu vực địa chỉ. Mở Google Maps để xác nhận vị trí và giờ bán.","amenities":[],"reviews":[],"rating":null},{"id":"hust_research_16","name":"Mì Cay Seoul","address":"91 Trần Đại Nghĩa, Hà Nội","lat":21.0023875,"lng":105.8448872,"cuisine":"Mì","foodTags":["Mì"],"isCafe":false,"emoji":"🍜","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Mì","approximateLocation":true,"source":"https://mytour.vn/vi/blog/bai-viet/danh-gia-mi-cay-seoul-tran-dai-nghia-gia-chi-39k-sieu-ngon.html","maps":"https://www.google.com/maps/search/?api=1&query=M%C3%AC%20Cay%20Seoul%2C%2091%20Tr%E1%BA%A7n%20%C4%90%E1%BA%A1i%20Ngh%C4%A9a%2C%20H%C3%A0%20N%E1%BB%99i","note":"Ghim gần đúng theo khu vực địa chỉ. Mở Google Maps để xác nhận vị trí và giờ bán.","amenities":[],"reviews":[],"rating":null},{"id":"hust_research_17","name":"Bánh Mì Tuấn Mai","address":"42A Tạ Quang Bửu, Hà Nội","lat":21.0012962,"lng":105.8488406,"cuisine":"Bánh mì","foodTags":["Bánh mì"],"isCafe":false,"emoji":"🍜","price":10,"priceRange":"10k – 50k (tham khảo)","priceEstimated":true,"hours":"","dish":"Bánh mì","approximateLocation":true,"source":"https://www.foody.vn/ha-noi/banh-mi-tuan-mai","maps":"https://www.google.com/maps/search/?api=1&query=B%C3%A1nh%20M%C3%AC%20Tu%E1%BA%A5n%20Mai%2C%2042A%20T%E1%BA%A1%20Quang%20B%E1%BB%ADu%2C%20H%C3%A0%20N%E1%BB%99i","note":"Ghim gần đúng theo khu vực địa chỉ. Mở Google Maps để xác nhận vị trí và giờ bán.","amenities":[],"reviews":[],"rating":null},{"id":"hust_research_18","name":"Bánh Mì Cổ Truyền Hà Nội AQ","address":"29 Tạ Quang Bửu, Hà Nội","lat":21.0019826,"lng":105.8493485,"cuisine":"Bánh mì","foodTags":["Bánh mì"],"isCafe":false,"emoji":"🍜","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Bánh mì","approximateLocation":true,"source":"https://www.foody.vn/ha-noi/banh-mi-co-truyen-ha-noi-aq-banh-mi-ta-quang-buu","maps":"https://www.google.com/maps/search/?api=1&query=B%C3%A1nh%20M%C3%AC%20C%E1%BB%95%20Truy%E1%BB%81n%20H%C3%A0%20N%E1%BB%99i%20AQ%2C%2029%20T%E1%BA%A1%20Quang%20B%E1%BB%ADu%2C%20H%C3%A0%20N%E1%BB%99i","note":"Ghim gần đúng theo khu vực địa chỉ. Mở Google Maps để xác nhận vị trí và giờ bán.","amenities":[],"reviews":[],"rating":null},{"id":"hust_research_19","name":"Bánh Mì Heo Quay Bì Giòn","address":"10A Tạ Quang Bửu, Hà Nội","lat":21.0012962,"lng":105.8488406,"cuisine":"Bánh mì","foodTags":["Bánh mì"],"isCafe":false,"emoji":"🍜","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Bánh mì","approximateLocation":true,"source":"https://shopeefood.vn/ha-noi/banh-mi-thit-quay-gia-truyen-84-kham-thien","maps":"https://www.google.com/maps/search/?api=1&query=B%C3%A1nh%20M%C3%AC%20Heo%20Quay%20B%C3%AC%20Gi%C3%B2n%2C%2010A%20T%E1%BA%A1%20Quang%20B%E1%BB%ADu%2C%20H%C3%A0%20N%E1%BB%99i","note":"Ghim gần đúng theo khu vực địa chỉ. Mở Google Maps để xác nhận vị trí và giờ bán.","amenities":[],"reviews":[],"rating":null},{"id":"hust_research_20","name":"Bánh Mì Que Nhà Thỏ Xinh","address":"72 ngõ 40 Tạ Quang Bửu, Hà Nội","lat":21.002383549999998,"lng":105.8495168,"cuisine":"Bánh mì","foodTags":["Bánh mì"],"isCafe":false,"emoji":"🍜","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Bánh mì","approximateLocation":true,"source":"https://food.be.com.vn/ha-noi/banh-mi-que-hai-phong-mi-tron-tra-chanh-an-vat-nha-tho-xinh-ta-quang-buu-120708","maps":"https://www.google.com/maps/search/?api=1&query=B%C3%A1nh%20M%C3%AC%20Que%20Nh%C3%A0%20Th%E1%BB%8F%20Xinh%2C%2072%20ng%C3%B5%2040%20T%E1%BA%A1%20Quang%20B%E1%BB%ADu%2C%20H%C3%A0%20N%E1%BB%99i","note":"Ghim gần đúng theo khu vực địa chỉ. Mở Google Maps để xác nhận vị trí và giờ bán.","amenities":[],"reviews":[],"rating":null},{"id":"hust_research_21","name":"Lẩu Nướng KingKong","address":"108 E3 Lê Thanh Nghị, Hà Nội","lat":21.00246215,"lng":105.84821095000001,"cuisine":"Lẩu & nướng","foodTags":["Lẩu & nướng"],"isCafe":false,"emoji":"🍜","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Lẩu & nướng","approximateLocation":true,"source":"https://www.momo.vn/page/1065771","maps":"https://www.google.com/maps/search/?api=1&query=L%E1%BA%A9u%20N%C6%B0%E1%BB%9Bng%20KingKong%2C%20108%20E3%20L%C3%AA%20Thanh%20Ngh%E1%BB%8B%2C%20H%C3%A0%20N%E1%BB%99i","note":"Ghim gần đúng theo khu vực địa chỉ. Mở Google Maps để xác nhận vị trí và giờ bán.","amenities":[],"reviews":[],"rating":null},{"id":"hust_research_22","name":"Lẩu Ngon","address":"42 Tạ Quang Bửu, Hà Nội","lat":21.0012962,"lng":105.8488406,"cuisine":"Lẩu & nướng","foodTags":["Lẩu & nướng"],"isCafe":false,"emoji":"🍜","price":150,"priceRange":"150k – 250k (tham khảo)","priceEstimated":true,"hours":"","dish":"Lẩu & nướng","approximateLocation":true,"source":"https://www.foody.vn/ha-noi/lau-ngon-ta-quang-buu","maps":"https://www.google.com/maps/search/?api=1&query=L%E1%BA%A9u%20Ngon%2C%2042%20T%E1%BA%A1%20Quang%20B%E1%BB%ADu%2C%20H%C3%A0%20N%E1%BB%99i","note":"Ghim gần đúng theo khu vực địa chỉ. Mở Google Maps để xác nhận vị trí và giờ bán.","amenities":[],"reviews":[],"rating":null},{"id":"hust_research_23","name":"Lẩu Ếch 46","address":"301 Trần Đại Nghĩa, Hà Nội","lat":21.0011896,"lng":105.8453999,"cuisine":"Lẩu & nướng","foodTags":["Lẩu & nướng"],"isCafe":false,"emoji":"🍜","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Lẩu & nướng","approximateLocation":true,"source":"https://hdvlocal.com/blogs/du-lich/lau-ech-truong-dinh-ha-noi","maps":"https://www.google.com/maps/search/?api=1&query=L%E1%BA%A9u%20%E1%BA%BEch%2046%2C%20301%20Tr%E1%BA%A7n%20%C4%90%E1%BA%A1i%20Ngh%C4%A9a%2C%20H%C3%A0%20N%E1%BB%99i","note":"Ghim gần đúng theo khu vực địa chỉ. Mở Google Maps để xác nhận vị trí và giờ bán.","amenities":[],"reviews":[],"rating":null},{"id":"hust_research_24","name":"Kochi BBQ","address":"ngõ 29 Tạ Quang Bửu, Hà Nội","lat":21.002085,"lng":105.84963,"cuisine":"Lẩu & nướng","foodTags":["Lẩu & nướng"],"isCafe":false,"emoji":"🍜","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Lẩu & nướng","approximateLocation":true,"source":"https://www.pasgo.vn/nha-hang/kochi-bbq-ta-quang-buu-1663","maps":"https://www.google.com/maps/search/?api=1&query=Kochi%20BBQ%2C%20ng%C3%B5%2029%20T%E1%BA%A1%20Quang%20B%E1%BB%ADu%2C%20H%C3%A0%20N%E1%BB%99i","note":"Ghim gần đúng theo khu vực địa chỉ. Mở Google Maps để xác nhận vị trí và giờ bán.","amenities":[],"reviews":[],"rating":null},{"id":"hust_research_25","name":"Phong Béo","address":"107 E7 Tạ Quang Bửu, Hà Nội","lat":21.0012962,"lng":105.8488406,"cuisine":"Lẩu & nướng","foodTags":["Lẩu & nướng"],"isCafe":false,"emoji":"🍜","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Lẩu & nướng","approximateLocation":true,"source":"https://pato.com.vn/products/phong-beo-107-ta-quang-buu","maps":"https://www.google.com/maps/search/?api=1&query=Phong%20B%C3%A9o%2C%20107%20E7%20T%E1%BA%A1%20Quang%20B%E1%BB%ADu%2C%20H%C3%A0%20N%E1%BB%99i","note":"Ghim gần đúng theo khu vực địa chỉ. Mở Google Maps để xác nhận vị trí và giờ bán.","amenities":[],"reviews":[],"rating":null},{"name":"Phở Bích Thủy","address":"A17 Tạ Quang Bửu, Hà Nội","lat":21.0049,"lng":105.8461,"price":30,"priceRange":"Phở bò 30k (giá 11/2024)","hours":"06:00 – 20:30","source":"https://homnayangi.app/quan/pho-bich-thuy-4ff052","id":"hust_extra_0","cuisine":"Phở","foodTags":["Phở"],"isCafe":false,"emoji":"🍜","priceEstimated":true,"approximateLocation":true,"dish":"Phở bò","amenities":[],"reviews":[],"rating":null,"note":"Ghim gần đúng. Giá và giờ có thể thay đổi.","maps":"https://www.google.com/maps/search/?api=1&query=Ph%E1%BB%9F%20B%C3%ADch%20Th%E1%BB%A7y%2C%20A17%20T%E1%BA%A1%20Quang%20B%E1%BB%ADu%2C%20H%C3%A0%20N%E1%BB%99i"},{"name":"Phở Bò X5 – Bách Khoa","address":"Đối diện 106 K1 Nguyễn Hiền, Hà Nội","lat":21.0008827,"lng":105.8473251,"price":35,"priceRange":"Khoảng 35k (theo nhận xét)","hours":"","source":"https://local.haogiayensao.com/hn/?food=beef+pho+x5+-+bach+khoa","maps":"https://www.google.com/maps/place/?q=place_id:ChIJgeFqyC2tNTERr-YM0-6I_DE","id":"hust_extra_1","cuisine":"Phở","foodTags":["Phở"],"isCafe":false,"emoji":"🍜","priceEstimated":true,"approximateLocation":true,"dish":"Phở bò","amenities":[],"reviews":[],"rating":null,"note":"Ghim gần đúng. Giá và giờ có thể thay đổi."},{"name":"Phở Bò Thiên Trường","address":"106 ngõ 48 Tạ Quang Bửu, Hà Nội","lat":21.0008669,"lng":105.8487706,"price":null,"priceRange":"Chưa xác nhận","hours":"","source":"https://shopeefood.vn/ha-noi/pho-bo-thien-truong-com-rang-com-ga-xoi-mam-ta-quang-buu","id":"hust_extra_2","cuisine":"Phở","foodTags":["Phở"],"isCafe":false,"emoji":"🍜","priceEstimated":true,"approximateLocation":true,"dish":"Phở bò","amenities":[],"reviews":[],"rating":null,"note":"Ghim gần đúng. Giá và giờ có thể thay đổi.","maps":"https://www.google.com/maps/search/?api=1&query=Ph%E1%BB%9F%20B%C3%B2%20Thi%C3%AAn%20Tr%C6%B0%E1%BB%9Dng%2C%20106%20ng%C3%B5%2048%20T%E1%BA%A1%20Quang%20B%E1%BB%ADu%2C%20H%C3%A0%20N%E1%BB%99i"}];
+const EXTRA_CAFES = [{"id":"hust_cafe_extra_0","name":"KOPee Coffee","address":"75 Trần Đại Nghĩa, Hà Nội","lat":21.0029,"lng":105.845,"amenities":["Ổ cắm","Gửi xe thuận tiện","Học và làm việc"],"source":"https://www.lemon8-app.com/boreview/7156943356214411777?region=vn","price":30,"priceRange":"Từ 30k (tham khảo)","priceEstimated":true,"cuisine":"Cà phê","isCafe":true,"emoji":"☕","hours":"","dish":"Cà phê, trà","approximateLocation":true,"note":"Vị trí ghim gần đúng. Tiện ích theo nguồn tham khảo, nên xác nhận trước khi đến.","maps":"https://www.google.com/maps/search/?api=1&query=KOPee%20Coffee%2C%2075%20Tr%E1%BA%A7n%20%C4%90%E1%BA%A1i%20Ngh%C4%A9a%2C%20H%C3%A0%20N%E1%BB%99i","reviews":[],"rating":null},{"id":"hust_cafe_extra_1","name":"Phúc Long Coffee & Tea","address":"69 Trần Đại Nghĩa, Hà Nội","lat":21.00649,"lng":105.84575,"amenities":["Học và làm việc"],"source":"https://hanoi.worldplaces.me/review/158523543-phuc-long-coffee-and-tea-69-tran-dai-nghia.html","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"cuisine":"Cà phê","isCafe":true,"emoji":"☕","hours":"","dish":"Cà phê, trà","approximateLocation":true,"note":"Vị trí ghim gần đúng. Tiện ích theo nguồn tham khảo, nên xác nhận trước khi đến.","maps":"https://www.google.com/maps/search/?api=1&query=Ph%C3%BAc%20Long%20Coffee%20%26%20Tea%2C%2069%20Tr%E1%BA%A7n%20%C4%90%E1%BA%A1i%20Ngh%C4%A9a%2C%20H%C3%A0%20N%E1%BB%99i","reviews":[],"rating":null},{"id":"hust_cafe_extra_2","name":"AN café Trần Đại Nghĩa","address":"2A Trần Đại Nghĩa, Hà Nội","lat":21.0045,"lng":105.8441,"amenities":["Học và làm việc"],"source":"https://ancafe.vn/an-cafe-tran-dai-nghia/","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"cuisine":"Cà phê","isCafe":true,"emoji":"☕","hours":"","dish":"Cà phê, trà","approximateLocation":true,"note":"Vị trí ghim gần đúng. Tiện ích theo nguồn tham khảo, nên xác nhận trước khi đến.","maps":"https://www.google.com/maps/search/?api=1&query=AN%20caf%C3%A9%20Tr%E1%BA%A7n%20%C4%90%E1%BA%A1i%20Ngh%C4%A9a%2C%202A%20Tr%E1%BA%A7n%20%C4%90%E1%BA%A1i%20Ngh%C4%A9a%2C%20H%C3%A0%20N%E1%BB%99i","reviews":[],"rating":null},{"id":"hust_cafe_extra_3","name":"Mộc An Coffee & Tea","address":"19 Lê Thanh Nghị, Hà Nội","lat":21.0021,"lng":105.8477,"amenities":["Học và làm việc"],"source":"https://emdoi.vn/cafe-bach-khoa/","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"cuisine":"Cà phê","isCafe":true,"emoji":"☕","hours":"","dish":"Cà phê, trà","approximateLocation":true,"note":"Vị trí ghim gần đúng. Tiện ích theo nguồn tham khảo, nên xác nhận trước khi đến.","maps":"https://www.google.com/maps/search/?api=1&query=M%E1%BB%99c%20An%20Coffee%20%26%20Tea%2C%2019%20L%C3%AA%20Thanh%20Ngh%E1%BB%8B%2C%20H%C3%A0%20N%E1%BB%99i","reviews":[],"rating":null},{"id":"hust_cafe_extra_4","name":"Noice Coffee","address":"104 K10B Nguyễn Hiền, Hà Nội","lat":21.0008,"lng":105.8472,"amenities":["Học và làm việc"],"source":"https://shopamthanh.com/review-quan-noice-coffee/","price":29,"priceRange":"Từ 29k (tham khảo)","priceEstimated":true,"cuisine":"Cà phê","isCafe":true,"emoji":"☕","hours":"","dish":"Cà phê, trà","approximateLocation":true,"note":"Vị trí ghim gần đúng. Tiện ích theo nguồn tham khảo, nên xác nhận trước khi đến.","maps":"https://www.google.com/maps/search/?api=1&query=Noice%20Coffee%2C%20104%20K10B%20Nguy%E1%BB%85n%20Hi%E1%BB%81n%2C%20H%C3%A0%20N%E1%BB%99i","reviews":[],"rating":null},{"id":"hust_cafe_extra_5","name":"Bee Coffee","address":"K8 cầu thang 1, khu tập thể Bách Khoa, Hà Nội","lat":21.0013,"lng":105.8482,"amenities":[],"source":"https://emdoi.vn/cafe-bach-khoa/","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"cuisine":"Cà phê","isCafe":true,"emoji":"☕","hours":"","dish":"Cà phê, trà","approximateLocation":true,"note":"Vị trí ghim gần đúng. Tiện ích theo nguồn tham khảo, nên xác nhận trước khi đến.","maps":"https://www.google.com/maps/search/?api=1&query=Bee%20Coffee%2C%20K8%20c%E1%BA%A7u%20thang%201%2C%20khu%20t%E1%BA%ADp%20th%E1%BB%83%20B%C3%A1ch%20Khoa%2C%20H%C3%A0%20N%E1%BB%99i","reviews":[],"rating":null},{"id":"hust_cafe_extra_6","name":"Nai’s Coffee","address":"48/K6B Tạ Quang Bửu, Hà Nội","lat":21.0009,"lng":105.8487,"amenities":["Học và làm việc"],"source":"https://emdoi.vn/cafe-bach-khoa/","price":25,"priceRange":"Từ 25k (tham khảo)","priceEstimated":true,"cuisine":"Cà phê","isCafe":true,"emoji":"☕","hours":"","dish":"Cà phê, trà","approximateLocation":true,"note":"Vị trí ghim gần đúng. Tiện ích theo nguồn tham khảo, nên xác nhận trước khi đến.","maps":"https://www.google.com/maps/search/?api=1&query=Nai%E2%80%99s%20Coffee%2C%2048%2FK6B%20T%E1%BA%A1%20Quang%20B%E1%BB%ADu%2C%20H%C3%A0%20N%E1%BB%99i","reviews":[],"rating":null},{"id":"hust_cafe_extra_7","name":"Anh Hai Sài Gòn Cà Phê","address":"P107 K10B khu tập thể Bách Khoa, Hà Nội","lat":21.0008,"lng":105.8473,"amenities":["Học và làm việc"],"source":"https://hanoidep.vn/ca-phe-anh-hai-sai-gon-hai-ba-trung-ha-noi/","price":30,"priceRange":"Từ 30k (tham khảo)","priceEstimated":true,"cuisine":"Cà phê","isCafe":true,"emoji":"☕","hours":"","dish":"Cà phê, trà","approximateLocation":true,"note":"Vị trí ghim gần đúng. Tiện ích theo nguồn tham khảo, nên xác nhận trước khi đến.","maps":"https://www.google.com/maps/search/?api=1&query=Anh%20Hai%20S%C3%A0i%20G%C3%B2n%20C%C3%A0%20Ph%C3%AA%2C%20P107%20K10B%20khu%20t%E1%BA%ADp%20th%E1%BB%83%20B%C3%A1ch%20Khoa%2C%20H%C3%A0%20N%E1%BB%99i","reviews":[],"rating":null},{"id":"hust_cafe_extra_8","name":"Cafe Sách – Tiệm Ký Gửi Sách Bách Khoa","address":"106 K6B ngõ 48 Tạ Quang Bửu, Hà Nội","lat":21.0009,"lng":105.8488,"amenities":["Gửi xe thuận tiện","Học và làm việc"],"source":"https://www.foody.vn/ha-noi/cafe-sach-tiem-ky-gui-sach-bach-khoa","price":20,"priceRange":"Từ 20k (tham khảo)","priceEstimated":true,"cuisine":"Cà phê","isCafe":true,"emoji":"☕","hours":"","dish":"Cà phê, trà","approximateLocation":true,"note":"Vị trí ghim gần đúng. Tiện ích theo nguồn tham khảo, nên xác nhận trước khi đến.","maps":"https://www.google.com/maps/search/?api=1&query=Cafe%20S%C3%A1ch%20%E2%80%93%20Ti%E1%BB%87m%20K%C3%BD%20G%E1%BB%ADi%20S%C3%A1ch%20B%C3%A1ch%20Khoa%2C%20106%20K6B%20ng%C3%B5%2048%20T%E1%BA%A1%20Quang%20B%E1%BB%ADu%2C%20H%C3%A0%20N%E1%BB%99i","reviews":[],"rating":null},{"id":"hust_cafe_extra_9","name":"Highlands Coffee Đại học Bách Khoa","address":"91 Trần Đại Nghĩa, Hà Nội","lat":21.0025,"lng":105.8449,"amenities":[],"source":"https://www.foody.vn/ha-noi/highlands-coffee-ca-phe-dong-goi-dai-hoc-bach-khoa","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"cuisine":"Cà phê","isCafe":true,"emoji":"☕","hours":"","dish":"Cà phê, trà","approximateLocation":true,"note":"Vị trí ghim gần đúng. Tiện ích theo nguồn tham khảo, nên xác nhận trước khi đến.","maps":"https://www.google.com/maps/search/?api=1&query=Highlands%20Coffee%20%C4%90%E1%BA%A1i%20h%E1%BB%8Dc%20B%C3%A1ch%20Khoa%2C%2091%20Tr%E1%BA%A7n%20%C4%90%E1%BA%A1i%20Ngh%C4%A9a%2C%20H%C3%A0%20N%E1%BB%99i","reviews":[],"rating":null},{"id":"hust_cafe_extra_10","name":"1000M Tea & Coffee","address":"71B Trần Đại Nghĩa, Hà Nội","lat":21.0031,"lng":105.8449,"amenities":[],"source":"https://www.ussh.vnu.edu.vn/uploads/ussh/dao-tao/2026_11/1110-luan-van-cua-liu-yuanyuan.pdf","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"cuisine":"Cà phê","isCafe":true,"emoji":"☕","hours":"","dish":"Cà phê, trà","approximateLocation":true,"note":"Vị trí ghim gần đúng. Tiện ích theo nguồn tham khảo, nên xác nhận trước khi đến.","maps":"https://www.google.com/maps/search/?api=1&query=1000M%20Tea%20%26%20Coffee%2C%2071B%20Tr%E1%BA%A7n%20%C4%90%E1%BA%A1i%20Ngh%C4%A9a%2C%20H%C3%A0%20N%E1%BB%99i","reviews":[],"rating":null},{"id":"hust_cafe_extra_11","name":"Linh’s Coffee","address":"25 Trần Đại Nghĩa, Hà Nội","lat":21.004,"lng":105.8442,"amenities":[],"source":"https://www.viet-biz.com/linhs-coffee_1q-0904-373-277","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"cuisine":"Cà phê","isCafe":true,"emoji":"☕","hours":"","dish":"Cà phê, trà","approximateLocation":true,"note":"Vị trí ghim gần đúng. Tiện ích theo nguồn tham khảo, nên xác nhận trước khi đến.","maps":"https://www.google.com/maps/search/?api=1&query=Linh%E2%80%99s%20Coffee%2C%2025%20Tr%E1%BA%A7n%20%C4%90%E1%BA%A1i%20Ngh%C4%A9a%2C%20H%C3%A0%20N%E1%BB%99i","reviews":[],"rating":null}];
+const DONG_DA_CAFES = [{"name":"New Life Café","address":"Số 112D1 phố Đặng Văn Ngữ, phường Nam Đồng, quận Đống Đa, Hà Nội","lat":21.0111506,"lng":105.8313393,"amenities":[],"maps":"https://www.google.com/maps/place/Qu%C3%A1n+C%C3%A0+Ph%C3%AA+New+Life/@21.0111506,105.8122849,15z/data=!4m7!3m6!1s0x3135ab805a5827bf:0xaead86349f91e296!8m2!3d21.0111506!4d105.8313393!15sChdRdcOhbiBDw6AgUGjDqiBOZXcgTGlmZVoZIhdxdcOhbiBjw6AgcGjDqiBuZXcgbGlmZZIBBGNhZmXgAQA!16s%2Fg%2F1pzs2grhb","source":"https://www.greensm.com/vn-vi/news/cafe-dang-van-ngu-ha-noi","approximateLocation":false,"id":"hust_cafe_next_0","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"20k – 40k","priceEstimated":true,"hours":"7:00 – 22:00","dish":"Cà phê, trà","reviews":[],"rating":3.9,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"D5 Coffee","address":"Số 112D5, ngõ 4B, phố Đặng Văn Ngữ, phường Trung Tự, quận Đống Đa, Hà Nội","lat":21.0098219,"lng":105.8320055,"amenities":["Học và làm việc"],"maps":"https://www.google.com/maps/place/D5+Coffee/@21.0098218,105.8271399,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ab21f7d8291f:0x2215bbdc4e7f724!8m2!3d21.0098219!4d105.8320055!16s%2Fg%2F11h7hts89x","source":"https://www.greensm.com/vn-vi/news/cafe-dang-van-ngu-ha-noi","approximateLocation":false,"id":"hust_cafe_next_1","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"28k – 50k","priceEstimated":true,"hours":"7:30 – 22:30","dish":"Cà phê, trà","reviews":[],"rating":4.2,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"Cà Phê Fun","address":"Số 91c, phố Đặng Văn Ngữ, phường Nam Đồng, quận Đống Đa, Hà Nội","lat":21.0108624,"lng":105.8305697,"amenities":["Học và làm việc"],"maps":"https://www.google.com/maps/place/C%C3%A0+Ph%C3%AA+Fun/@21.0108624,105.8115153,15z/data=!4m7!3m6!1s0x3135ab80404c6ee5:0x5ac1564f18a9cef2!8m2!3d21.0108624!4d105.8305697!15sCgxDw6AgUGjDqiBGdW5aDiIMY8OgIHBow6ogZnVukgEEY2FmZeABAA!16s%2Fg%2F11b67gl3dm","source":"https://www.greensm.com/vn-vi/news/cafe-dang-van-ngu-ha-noi","approximateLocation":false,"id":"hust_cafe_next_2","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"25k – 55k","priceEstimated":true,"hours":"7:30 – 22:30","dish":"Cà phê, trà","reviews":[],"rating":3.8,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"Ga Kafe","address":"Số 8, ngõ 75, phố Đặng Văn Ngữ, phường","lat":21.0090695,"lng":105.8311768,"amenities":[],"maps":"https://www.google.com/maps/place/Ga+Kafe/@21.0090694,105.8263112,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ad4c1412fc7d:0x59e007ada6ab5ec5!8m2!3d21.0090695!4d105.8311768!16s%2Fg%2F11h7k67jv6","source":"https://www.greensm.com/vn-vi/news/cafe-dang-van-ngu-ha-noi","approximateLocation":false,"id":"hust_cafe_next_3","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"20k – 95k","priceEstimated":true,"hours":"9:00 – 23:00","dish":"Cà phê, trà","reviews":[],"rating":4.6,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"Đây Đó Cà Phê","address":"Số 4, ngõ 69, phố Đặng Văn Ngữ, phường Trung Tự, quận Đống Đa, Hà Nội","lat":21.008538,"lng":105.8315562,"amenities":[],"maps":"https://www.google.com/maps/place/%C4%90%C3%A2y+%C4%90%C3%B3+c%C3%A0+ph%C3%AA/@21.008538,105.8289759,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ad3dda701ce1:0xe6dd4442976085b8!8m2!3d21.008538!4d105.8315562!16s%2Fg%2F11t9ktk88f","source":"https://www.greensm.com/vn-vi/news/cafe-dang-van-ngu-ha-noi","approximateLocation":false,"id":"hust_cafe_next_4","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"38k – 65k","priceEstimated":true,"hours":"8:00 – 18:00","dish":"Cà phê, trà","reviews":[],"rating":4.9,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"Monocle Coffee","address":"Số 112D5, ngõ 4c, phố Đặng Văn Ngữ, phường Trung Tự, quận Đống Đa, Hà Nội","lat":21.0100355,"lng":105.8319687,"amenities":["Học và làm việc"],"maps":"https://www.google.com/maps/place/MONOCLE+COFFEE/@21.0100355,105.8293884,17z/data=!3m1!4b1!4m6!3m5!1s0x3135abe782db319f:0xaef89adaa1463b19!8m2!3d21.0100355!4d105.8319687!16s%2Fg%2F11hfr2fjpy","source":"https://www.greensm.com/vn-vi/news/cafe-dang-van-ngu-ha-noi","approximateLocation":false,"id":"hust_cafe_next_5","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"32k – 55k","priceEstimated":true,"hours":"8:00 – 22:30","dish":"Cà phê, trà","reviews":[],"rating":4.5,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"Cafe Gemax","address":"Số 120D1, phố Đặng Văn Ngữ, phường Trung Tự, quận Đống Đa, Hà Nội","lat":21.0109833,"lng":105.8309536,"amenities":[],"maps":"https://www.google.com/maps/place/Cafe+Gemax/@21.0109833,105.8283733,17z/data=!3m1!4b1!4m6!3m5!1s0x3135abdcf0d67825:0x1bfa7a6ddfa692c6!8m2!3d21.0109833!4d105.8309536!16s%2Fg%2F11gnbry2vg","source":"https://www.greensm.com/vn-vi/news/cafe-dang-van-ngu-ha-noi","approximateLocation":false,"id":"hust_cafe_next_6","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"35k – 135k","priceEstimated":true,"hours":"7:00 – 22:00","dish":"Cà phê, trà","reviews":[],"rating":4,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"ABC Coffee Roasters","address":"Số 91, phố Đặng Văn Ngữ, phường Nam Đồng, quận Đống Đa, Hà Nội","lat":21.0106334,"lng":105.8307053,"amenities":["Học và làm việc"],"maps":"https://www.google.com/maps/place/Abc+Coffee+Roasters/@21.0109783,105.7922377,13z/data=!4m7!3m6!1s0x3135abf54c88209f:0xdfc0dfe85fd827ff!8m2!3d21.0106334!4d105.8307053!15sChNBYmMgQ29mZmVlIFJvYXN0ZXJzIgOIAQFaFSITYWJjIGNvZmZlZSByb2FzdGVyc5IBC2NvZmZlZV9zaG9w4AEA!16s%2Fg%2F11h0gz0yzy","source":"https://www.greensm.com/vn-vi/news/cafe-dang-van-ngu-ha-noi","approximateLocation":false,"id":"hust_cafe_next_7","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"20k – 50k","priceEstimated":true,"hours":"7:00 – 23:00","dish":"Cà phê, trà","reviews":[],"rating":4.3,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"Maison de Éte","address":"Ngách 17, ngõ 4C, phố Đặng Văn Ngữ, phường Trung Tự, quận Đống Đa, Hà Nội","lat":21.0104495,"lng":105.8325517,"amenities":[],"maps":"https://www.google.com/maps/place/Maison+d'%C3%A9t%C3%A9/@21.0104544,105.8279383,17z/data=!3m1!4b1!4m6!3m5!1s0x3135abbc62cadeed:0x245f3b37473907ed!8m2!3d21.0104495!4d105.8325517!16s%2Fg%2F11hzn3_nps","source":"https://www.greensm.com/vn-vi/news/cafe-dang-van-ngu-ha-noi","approximateLocation":false,"id":"hust_cafe_next_8","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"45k – 60k","priceEstimated":true,"hours":"9:00 – 20:00","dish":"Cà phê, trà","reviews":[],"rating":4.4,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"Đây! Cà Phê","address":"Số 101C6, phố Đặng Văn Ngữ, phường Trung Tự, quận Đống Đa, Hà Nội","lat":21.0082409,"lng":105.8321966,"amenities":[],"maps":"https://www.google.com/maps/place/%C4%90%C3%A2y!+C%C3%A0+Ph%C3%AA/@21.0082408,105.827331,17z/data=!3m1!4b1!4m6!3m5!1s0x3135abfd1b41d3a5:0xc8aa610bc7e5e614!8m2!3d21.0082409!4d105.8321966!16s%2Fg%2F11v46r7dw9","source":"https://www.greensm.com/vn-vi/news/cafe-dang-van-ngu-ha-noi","approximateLocation":false,"id":"hust_cafe_next_9","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"38k – 50k","priceEstimated":true,"hours":"8:00 – 22:00","dish":"Cà phê, trà","reviews":[],"rating":4.9,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"Thôn Cà Phê","address":"Số P102, ngõ 4c, phố Đặng Văn Ngữ, phường Trung Tự, quận Đống Đa, Hà Nội","lat":21.010432,"lng":105.8310081,"amenities":["Học và làm việc"],"maps":"https://www.google.com/maps/place/Th%C3%B4n+C%C3%A0+Ph%C3%AA/@21.010432,105.8284278,17z/data=!3m1!4b1!4m6!3m5!1s0x3135abd98bff49ff:0x3190f86f0e4aece!8m2!3d21.010432!4d105.8310081!16s%2Fg%2F11fj4cbmy4","source":"https://www.greensm.com/vn-vi/news/cafe-dang-van-ngu-ha-noi","approximateLocation":false,"id":"hust_cafe_next_10","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"20k – 40k","priceEstimated":true,"hours":"9:00 – 23:00","dish":"Cà phê, trà","reviews":[],"rating":4.2,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"SkyWard Rooftop Coffee","address":"Tầng 7, 12 Ng. 80 P. Chùa Láng, Láng Thượng, Q. Đống Đa, Hà Nội, Việt Nam","lat":21.0253245,"lng":105.8070178,"amenities":["Không gian chụp ảnh"],"maps":"https://www.google.com/maps/place/SkyWard+Rooftop+Coffee/@21.0253295,105.8044429,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ab0ea78b6309:0x49f7182629da6c1c!8m2!3d21.0253245!4d105.8070178!16s%2Fg%2F11sy_msg0r","source":"https://www.greensm.com/vn-vi/news/cafe-dong-da-ha-noi","approximateLocation":false,"id":"hust_cafe_next_11","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"8:00 – 23:00","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"Căng-tin Caphe","address":"Ngõ 31 P. Hoàng Cầu, Chợ Dừa, Q. Đống Đa, Hà Nội, Việt Nam","lat":21.0179876,"lng":105.8261138,"amenities":[],"maps":"https://www.google.com/maps/place/C%C4%83ng-tin+Caphe/@21.0179926,105.8235389,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ab1b5b714d5f:0x703b69a95d91fc21!8m2!3d21.0179876!4d105.8261138!16s%2Fg%2F11h1lt7zvl","source":"https://www.greensm.com/vn-vi/news/cafe-dong-da-ha-noi","approximateLocation":false,"id":"hust_cafe_next_12","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"8:00 – 22:30","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"Olive coffee and studio","address":"201 P. Khâm Thiên, Thổ Quan, Q. Đống Đa, Hà Nội, Việt Nam","lat":21.0191186,"lng":105.8342358,"amenities":["Không gian chụp ảnh"],"maps":"https://www.google.com/maps/place/Olive+coffee+and+studio/@21.0191236,105.8316609,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ab905fdecfbb:0x98ca889aeb81d985!8m2!3d21.0191186!4d105.8342358!16s%2Fg%2F11fs35ky_9","source":"https://www.greensm.com/vn-vi/news/cafe-dong-da-ha-noi","approximateLocation":false,"id":"hust_cafe_next_13","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"8:00 – 22:30","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"The Hideout Garden Café","address":"B10 Ng. 43 P. Phạm Ngọc Thạch, Kim Liên, Q. Đống Đa, Hà Nội, Việt Nam","lat":21.0092391,"lng":105.835467,"amenities":["Không gian chụp ảnh"],"maps":"https://www.google.com/maps/place/The+Hideout+Garden+Cafe/@21.0092441,105.8328921,17z/data=!3m1!4b1!4m6!3m5!1s0x3135abfa80c090df:0x85d6723cc8be768a!8m2!3d21.0092391!4d105.835467!16s%2Fg%2F11s3qgns6c","source":"https://www.greensm.com/vn-vi/news/cafe-dong-da-ha-noi","approximateLocation":false,"id":"hust_cafe_next_14","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"8:00 – 22:30","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"Rauta House Café","address":"1 Ngõ 97 Nguyễn Chí Thanh, Láng Hạ, Q. Đống Đa, Hà Nội, Việt Nam.","lat":21.0185575,"lng":105.8078994,"amenities":["Học và làm việc"],"maps":"https://www.google.com/maps/place/Rauta+House+Cafe/@21.0185625,105.8053245,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ab6723103cd1:0xb41f3c59e1fe504b!8m2!3d21.0185575!4d105.8078994!16s%2Fg%2F1q64phjzh","source":"https://www.greensm.com/vn-vi/news/cafe-dong-da-ha-noi","approximateLocation":false,"id":"hust_cafe_next_15","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"9:00 – 22:00","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"Indoor Coffee & Bistro","address":"Ng. 252 P. Tây Sơn, Trung Liệt, Đống Đa, Hà Nội, Việt Nam","lat":21.0080781,"lng":105.8224258,"amenities":["Học và làm việc"],"maps":"https://www.google.com/maps/place/Indoor+Coffee+%26+Bistro/@21.0080831,105.8198509,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ad7463372661:0xfe7d850847566cb0!8m2!3d21.0080781!4d105.8224258!16s%2Fg%2F11sjms3xv_","source":"https://www.greensm.com/vn-vi/news/cafe-dong-da-ha-noi","approximateLocation":false,"id":"hust_cafe_next_16","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"7:00 – 23:00","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"9room Cafe & Décor","address":"39 Ng. 82 P. Chùa Láng, Láng Thượng, Q. Đống Đa, Hà Nội, Việt Nam","lat":21.0248381,"lng":105.8057773,"amenities":["Học và làm việc"],"maps":"https://www.google.com/maps/place/9room+Cafe+%26+Decor/@21.0248431,105.8032024,17z/data=!3m1!4b1!4m6!3m5!1s0x3135abb0d7168e47:0x8a81a7102b530ef8!8m2!3d21.0248381!4d105.8057773!16s%2Fg%2F11tdhshxnd","source":"https://www.greensm.com/vn-vi/news/cafe-dong-da-ha-noi","approximateLocation":false,"id":"hust_cafe_next_17","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"8:00 – 23:00","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"Cafe Mèo Lizzy House","address":"160 P.Trung Phụng, Trung Phụng, Q. Đống Đa, Hà Nội, Việt Nam","lat":21.0180492,"lng":105.836939,"amenities":[],"maps":"https://www.google.com/maps/place/Cafe+M%C3%A8o+Lizzy+House/@21.0180542,105.8343641,17z/data=!4m6!3m5!1s0x3135ab114d713329:0x59924c635aea5d73!8m2!3d21.0180492!4d105.836939!16s%2Fg%2F11r27vg3tj","source":"https://www.greensm.com/vn-vi/news/cafe-dong-da-ha-noi","approximateLocation":false,"id":"hust_cafe_next_18","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"9:00 – 22:00","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"Ổ Mèo Tea House","address":"108 C1 P. Hoàng Ngọc Phách, Láng Hạ, Q. Đống Đa, Hà Nội, Việt Nam","lat":21.0150628,"lng":105.8125585,"amenities":[],"maps":"https://www.google.com/maps/place/%E1%BB%94+M%C3%A8o+Tea+House/@21.0150678,105.8099836,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ab86329c9929:0x56935b1d592a377e!8m2!3d21.0150628!4d105.8125585!16s%2Fg%2F11sv0w3bs1","source":"https://www.greensm.com/vn-vi/news/cafe-dong-da-ha-noi","approximateLocation":false,"id":"hust_cafe_next_19","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"9:00 – 22:00","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"Tiệm Cà Phê Mèo JennyMiaw","address":"1144 Đ. Láng, Láng Thượng, Q. Đống Đa, Hà Nội, Việt Nam","lat":21.0255174,"lng":105.7984388,"amenities":[],"maps":"https://www.google.com/maps/place/Ti%E1%BB%87m+C%C3%A0+Ph%C3%AA+M%C3%A8o+JennyMiaw/@21.0255224,105.7958639,17z/data=!3m1!4b1!4m6!3m5!1s0x3135abb315b12897:0x34792e5b3765e40b!8m2!3d21.0255174!4d105.7984388!16s%2Fg%2F11w7cg2gsv","source":"https://www.greensm.com/vn-vi/news/cafe-dong-da-ha-noi","approximateLocation":false,"id":"hust_cafe_next_20","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"9:00 – 22:30","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"Cafe Mèo Bastet’s Home cơ sở 2","address":"B8 TT B42, Ng. Cống Trắng, Thổ Quan, Q. Đống Đa, Hà Nội, Việt Nam","lat":21.0176215,"lng":105.8363226,"amenities":["Gửi xe thuận tiện"],"maps":"https://www.google.com/maps/place/Cafe+M%C3%A8o+Bastet%E2%80%99s+Home+c%C6%A1+s%E1%BB%9F+2/@21.0176265,105.8337477,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ab136ffaf5fb:0xe27f67f06660934a!8m2!3d21.0176215!4d105.8363226!16s%2Fg%2F11jyk17vkj","source":"https://www.greensm.com/vn-vi/news/cafe-dong-da-ha-noi","approximateLocation":false,"id":"hust_cafe_next_21","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"9:00 – 22:30","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"Oleoleo Coffee & Cats","address":"5t2 Ngõ 62 Nguyễn Chí Thanh, Láng Thượng, Q. Đống Đa, Hà Nội, Việt Nam","lat":21.0218258,"lng":105.8070627,"amenities":[],"maps":"https://www.google.com/maps/place/Oleoleo+Coffee+%26+Cats/@21.0218308,105.8044878,17z/data=!3m1!4b1!4m6!3m5!1s0x3135abd85bd49777:0x99aa4889b839a0be!8m2!3d21.0218258!4d105.8070627!16s%2Fg%2F11s8gj79vr","source":"https://www.greensm.com/vn-vi/news/cafe-dong-da-ha-noi","approximateLocation":false,"id":"hust_cafe_next_22","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"8:30 – 22:30","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"Gác Miên","address":"Ng. 1A P. Tôn Thất Tùng, Kim Liên, Q. Đống Đa, Hà Nội, Việt Nam","lat":21.0043844,"lng":105.8308999,"amenities":[],"maps":"https://www.google.com/maps/place/G%C3%A1c+Mi%C3%AAn/@21.0043894,105.828325,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ad96e98b307d:0x487f6a611bf98ba!8m2!3d21.0043844!4d105.8308999!16s%2Fg%2F11hdnltxrx","source":"https://www.greensm.com/vn-vi/news/cafe-dong-da-ha-noi","approximateLocation":false,"id":"hust_cafe_next_23","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"9:00 – 22:30","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"The Book Coffee Tây Sơn","address":"234 P. Tây Sơn, Trung Liệt, Q. Đống Đa, Hà Nội, Việt Nam","lat":21.0081424,"lng":105.8236084,"amenities":[],"maps":"https://www.google.com/maps/place/The+Book+Coffee+T%C3%A2y+S%C6%A1n/@21.0081474,105.8210335,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ad1d0f659343:0xb6ddfb63f7b24d0e!8m2!3d21.0081424!4d105.8236084!16s%2Fg%2F11f9zzcmlr","source":"https://www.greensm.com/vn-vi/news/cafe-dong-da-ha-noi","approximateLocation":false,"id":"hust_cafe_next_24","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"8:00 – 22:00","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"Cafe Tùng Book","address":"71 P. Trần Quang Diệu, Chợ Dừa, Q. Đống Đa, Hà Nội, Việt Nam","lat":21.0143687,"lng":105.8241957,"amenities":["Học và làm việc"],"maps":"https://www.google.com/maps/place/Cafe+T%C3%B9ng+Book/@21.0143737,105.8216208,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ab7eeb6aaaab:0xa8ce4b79261ad233!8m2!3d21.0143687!4d105.8241957!16s%2Fg%2F11cs0scbgc","source":"https://www.greensm.com/vn-vi/news/cafe-dong-da-ha-noi","approximateLocation":false,"id":"hust_cafe_next_25","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"7:00 – 22:30","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"Biblio Book Coffee","address":"Ng. 95 P. Chùa Bộc, Khương Thượng, Q. Đống Đa, Hà Nội, Việt Nam","lat":21.0045999,"lng":105.8272461,"amenities":["Học và làm việc"],"maps":"https://www.google.com/maps/place/Biblio+Book+Coffee/@21.0046049,105.8246712,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ac80c8c72091:0x1415aebc702ae775!8m2!3d21.0045999!4d105.8272461!16s%2Fg%2F11fy4p_jmm","source":"https://www.greensm.com/vn-vi/news/cafe-dong-da-ha-noi","approximateLocation":false,"id":"hust_cafe_next_26","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"7:00 – 22:00","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"Nook Inside Book & Coffee","address":"12/8 P. Nguyễn Phúc Lai, Chợ Dừa, Đống Đa, Hà Nội, Việt Nam","lat":21.0219588,"lng":105.821521,"amenities":["Không gian chụp ảnh","Học và làm việc","Ổ điện"],"maps":"https://www.google.com/maps/place/Nook+Inside+Book+%26+Coffee/@21.0219638,105.8189461,17z/data=!3m1!4b1!4m6!3m5!1s0x3135abe68799a3e7:0x483cec18bd4ac10a!8m2!3d21.0219588!4d105.821521!16s%2Fg%2F11k4b8b6yj","source":"https://www.greensm.com/vn-vi/news/cafe-dong-da-ha-noi","approximateLocation":false,"id":"hust_cafe_next_27","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"9:00 – 23:30","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"Book In Bar","address":"B5 P. Hoàng Tích Trí, Kim Liên, Q. Đống Đa, Hà Nội, Việt Nam","lat":21.0088839,"lng":105.8364891,"amenities":["Học và làm việc"],"maps":"https://www.google.com/maps/place/Book+In+Bar/@21.0088889,105.8339142,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ab0599a9e27f:0xe146d2c2cea129d8!8m2!3d21.0088839!4d105.8364891!16s%2Fg%2F11r53rpvvq","source":"https://www.greensm.com/vn-vi/news/cafe-dong-da-ha-noi","approximateLocation":false,"id":"hust_cafe_next_28","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"7:00 – 23:00","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"Khâm Thiên Giám – Books & Coffee","address":"5 Ng. 18 Huỳnh Thúc Kháng kéo dài, Q. Đống Đa, Hà Nội, Việt Nam","lat":21.0211967,"lng":105.8058786,"amenities":["Học và làm việc"],"maps":"https://www.google.com/maps/place/Kh%C3%A2m+Thi%C3%AAn+Gi%C3%A1m+-+Books+%26+Coffee/@21.0212017,105.8033037,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ab06d43d1837:0x13738b2d337259dd!8m2!3d21.0211967!4d105.8058786!16s%2Fg%2F11w9b8cd9s","source":"https://www.greensm.com/vn-vi/news/cafe-dong-da-ha-noi","approximateLocation":false,"id":"hust_cafe_next_29","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"The Book Cabin","address":"72 P. Chùa Bộc, Quang Trung, Q. Đống Đa, Hà Nội, Việt Nam","lat":21.0089082,"lng":105.8255407,"amenities":[],"maps":"https://www.google.com/maps/place/THE+BOOK+CABIN/@21.0089132,105.8229658,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ad00408dc5a5:0x93a511410acf17a4!8m2!3d21.0089082!4d105.8255407!16s%2Fg%2F11vz2lz62l","source":"https://www.greensm.com/vn-vi/news/cafe-dong-da-ha-noi","approximateLocation":false,"id":"hust_cafe_next_30","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"7:30 – 22:30","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"Cafe phim – Cine cafe Chùa Láng","address":"61 Ng. 82 P. Chùa Láng, Láng Thượng, Q. Đống Đa, Hà Nội, Việt Nam","lat":21.025131,"lng":105.8057985,"amenities":[],"maps":"https://www.google.com/maps/place/Cafe+phim+-+Cine+cafe+ch%C3%B9a+l%C3%A1ng/@21.025136,105.8032236,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ab21a4acb727:0x3e3e593528a24e77!8m2!3d21.025131!4d105.8057985!16s%2Fg%2F11tmw5d31m","source":"https://www.greensm.com/vn-vi/news/cafe-dong-da-ha-noi","approximateLocation":false,"id":"hust_cafe_next_31","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"8:00 – 23:30","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"T-Box Café","address":"3 Ng. 55 P. Huỳnh Thúc Kháng, Láng Hạ, Đống Đa, Hà Nội, Việt Nam","lat":21.0183585,"lng":105.8096534,"amenities":[],"maps":"https://www.google.com/maps/place/T-Box+Caf%C3%A9+Hu%E1%BB%B3nh+Th%C3%BAc+Kh%C3%A1ng/@21.0183635,105.8070785,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ab64cb2c179b:0xbedff28b148b10ea!8m2!3d21.0183585!4d105.8096534!16s%2Fg%2F11c1r66tct","source":"https://www.greensm.com/vn-vi/news/cafe-dong-da-ha-noi","approximateLocation":false,"id":"hust_cafe_next_32","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"9:00 – 23:00","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"Rio Cafe Phim 3D","address":"Ngõ 107 Đường Nguyễn Chí Thanh, Láng Hạ, Q. Đống Đa, Hà Nội, Việt Nam","lat":21.0158181,"lng":105.8058161,"amenities":[],"maps":"https://www.google.com/maps/place/Rio+Cafe+Phim+3D/@21.0158231,105.8032412,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ab609ee63911:0xe1d059e2733a3b2c!8m2!3d21.0158181!4d105.8058161!16s%2Fg%2F12m99tlx4","source":"https://www.greensm.com/vn-vi/news/cafe-dong-da-ha-noi","approximateLocation":false,"id":"hust_cafe_next_33","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"7:30 – 23:00","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."},{"name":"Kinomax Cafe Phim 3D/HD","address":"140 P. Thái Hà, Trung Liệt, Q. Đống Đa, Hà Nội, Việt Nam","lat":21.0124253,"lng":105.8210575,"amenities":[],"maps":"https://www.google.com/maps/place/Kinomax+Cafe+Phim+3D%2FHD/@21.0124303,105.8184826,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ab7dbb392bc9:0x1cd686e3ff7d8d6f!8m2!3d21.0124253!4d105.8210575!16s%2Fg%2F11c7sqt8q2","source":"https://www.greensm.com/vn-vi/news/cafe-dong-da-ha-noi","approximateLocation":false,"id":"hust_cafe_next_34","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"9:00 – 1:30","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Giá, giờ và điểm tham khảo theo bài viết; có thể đã thay đổi. Xác nhận tiện ích trước khi đến."}];
+const MORE_CAFES = [{"name":"PAPAA Coffee & Tea","address":"175A Dương Văn Bé, Hà Nội","lat":20.9952671,"lng":105.8741727,"amenities":["Không gian chụp ảnh","Gửi xe thuận tiện"],"maps":"https://www.google.com/maps/place/PAPAA+Coffee+%26+Tea/@20.9952721,105.8715924,17z/data=!4m6!3m5!1s0x3135ad688cbc58cd:0x92745b238199539c!8m2!3d20.9952671!4d105.8741727!16s%2Fg%2F11n88br0b4","source":"https://www.greensm.com/vn-vi/news/quan-cafe-hai-ba-trung-ha-noi","approximateLocation":false,"id":"hust_cafe_more_0","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Thông tin theo nguồn tham khảo; hãy xác nhận tiện ích và vị trí trước khi đến."},{"name":"Stereo Coffee","address":"77 Tuệ Tĩnh, Hà Nội","lat":21.0150957,"lng":105.8482302,"amenities":["Không gian chụp ảnh","Học và làm việc","Gửi xe thuận tiện"],"maps":"https://www.google.com/maps/place/Stereo+Coffee/@21.0151007,105.8456499,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ab0ec9469055:0x18370d3cd648f5c8!8m2!3d21.0150957!4d105.8482302!16s%2Fg%2F11jnm6jfgg","source":"https://www.greensm.com/vn-vi/news/quan-cafe-hai-ba-trung-ha-noi","approximateLocation":false,"id":"hust_cafe_more_1","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Thông tin theo nguồn tham khảo; hãy xác nhận tiện ích và vị trí trước khi đến."},{"name":"Café Thọ","address":"117 Triệu Việt Vương, Hà Nội","lat":21.014064,"lng":105.8505738,"amenities":["Gửi xe thuận tiện"],"maps":"https://www.google.com/maps/place/Cafe+Th%E1%BB%8D/@21.014069,105.8479935,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ab8c9a27f873:0x787aab79e61b27b3!8m2!3d21.014064!4d105.8505738!16s%2Fg%2F11x9bbs7m","source":"https://www.greensm.com/vn-vi/news/quan-cafe-hai-ba-trung-ha-noi","approximateLocation":false,"id":"hust_cafe_more_2","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Thông tin theo nguồn tham khảo; hãy xác nhận tiện ích và vị trí trước khi đến."},{"name":"Chờ Một Người Kafe","address":"31 Đồng Nhân, Hà Nội","lat":21.0132209,"lng":105.8552105,"amenities":["Không gian chụp ảnh","Gửi xe thuận tiện"],"maps":"https://www.google.com/maps/place/Ch%E1%BB%9D+m%E1%BB%99t+ng%C6%B0%E1%BB%9Di+kafe/@21.0132259,105.8526302,17z/data=!3m1!4b1!4m6!3m5!1s0x3135abe183d0429f:0x2277fb568a0f33c4!8m2!3d21.0132209!4d105.8552105!16s%2Fg%2F11srl77n_m","source":"https://www.greensm.com/vn-vi/news/quan-cafe-hai-ba-trung-ha-noi","approximateLocation":false,"id":"hust_cafe_more_3","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Thông tin theo nguồn tham khảo; hãy xác nhận tiện ích và vị trí trước khi đến."},{"name":"Annamoi Cafe","address":"160 Lò Đúc, Hà Nội","lat":21.0122693,"lng":105.8585915,"amenities":["Không gian chụp ảnh","Gửi xe thuận tiện"],"maps":"https://www.google.com/maps/place/Annamoi+160+L%C3%B2+%C4%90%C3%BAc/@21.0122743,105.8560112,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ab0017dd34f3:0xe71b4117f3254c86!8m2!3d21.0122693!4d105.8585915!16s%2Fg%2F11vyv2k5sg","source":"https://www.greensm.com/vn-vi/news/quan-cafe-hai-ba-trung-ha-noi","approximateLocation":false,"id":"hust_cafe_more_4","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Thông tin theo nguồn tham khảo; hãy xác nhận tiện ích và vị trí trước khi đến."},{"name":"The Basic Coffee","address":"73B Mai Hắc Đế, Hà Nội","lat":21.0141722,"lng":105.8510816,"amenities":["Không gian chụp ảnh","Gửi xe thuận tiện"],"maps":"https://www.google.com/maps/place/The+Basic+Coffee/@21.0141772,105.8485013,17z/data=!3m1!4b1!4m6!3m5!1s0x3135ab0d026cbfad:0x56ffc3eb032dc8b7!8m2!3d21.0141722!4d105.8510816!16s%2Fg%2F11v9_9_2kn","source":"https://www.greensm.com/vn-vi/news/quan-cafe-hai-ba-trung-ha-noi","approximateLocation":false,"id":"hust_cafe_more_5","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Thông tin theo nguồn tham khảo; hãy xác nhận tiện ích và vị trí trước khi đến."},{"name":"TOKA Coffee","address":"36 Thi Sách, Hà Nội","lat":21.0159686,"lng":105.8540874,"amenities":["Gửi xe thuận tiện"],"maps":"https://www.google.com/maps/place/TOKA+COFFEE/@21.0159686,105.8445602,16z/data=!4m7!3m6!1s0x3135ab6b3f1cbe09:0x27fe1ffbba40df33!8m2!3d21.0159686!4d105.8540874!15sCgtUT0tBIENvZmZlZVoNIgt0b2thIGNvZmZlZZIBBGNhZmXgAQA!16s%2Fg%2F11rv85q8zn","source":"https://www.greensm.com/vn-vi/news/quan-cafe-hai-ba-trung-ha-noi","approximateLocation":false,"id":"hust_cafe_more_6","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Thông tin theo nguồn tham khảo; hãy xác nhận tiện ích và vị trí trước khi đến."},{"name":"Sunrise Coffee","address":"22 ngõ 156 Hồng Mai, Hà Nội","lat":20.998194,"lng":105.852868,"amenities":["Không gian chụp ảnh","Gửi xe thuận tiện"],"maps":"https://www.google.com/maps/place/Sunrise+Coffee+%26+Dessert/@20.998199,105.8502877,17z/data=!3m1!4b1!4m6!3m5!1s0x3135adee90674d3b:0x4632a49e49a483cb!8m2!3d20.998194!4d105.852868!16s%2Fg%2F11t993_sx6","source":"https://www.greensm.com/vn-vi/news/quan-cafe-hai-ba-trung-ha-noi","approximateLocation":false,"id":"hust_cafe_more_7","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Thông tin theo nguồn tham khảo; hãy xác nhận tiện ích và vị trí trước khi đến."},{"name":"Cafe Nhà Kho","address":"Ngách 51 ngõ 128C Đại La, Hà Nội","lat":20.9986265,"lng":105.8444355,"amenities":["Gửi xe thuận tiện"],"maps":"https://www.google.com/maps/place/C%C3%A0+Ph%C3%AA+Nh%C3%A0+Kho+%C4%90%E1%BA%A1i+La/@20.9986315,105.8418552,17z/data=!3m1!4b1!4m6!3m5!1s0x3135adf3941a5bef:0xbba946444471aa02!8m2!3d20.9986265!4d105.8444355!16s%2Fg%2F11stqtkd8t","source":"https://www.greensm.com/vn-vi/news/quan-cafe-hai-ba-trung-ha-noi","approximateLocation":false,"id":"hust_cafe_more_8","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Thông tin theo nguồn tham khảo; hãy xác nhận tiện ích và vị trí trước khi đến."},{"name":"Furin Coffee","address":"5 ngõ 84 Trần Đại Nghĩa, Hà Nội","lat":21.0015,"lng":105.8452,"amenities":["Không gian chụp ảnh","Học và làm việc"],"source":"https://lofita.vn/vi/top-6-quan-cafe-ngon-view-dep-cuc-chill-tai-tran-dai-nghia-quan-hai-ba-trung-ha-noi-a92.html","approximateLocation":true,"id":"hust_cafe_more_9","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Thông tin theo nguồn tham khảo; hãy xác nhận tiện ích và vị trí trước khi đến.","maps":"https://www.google.com/maps/search/?api=1&query=Furin%20Coffee%2C%205%20ng%C3%B5%2084%20Tr%E1%BA%A7n%20%C4%90%E1%BA%A1i%20Ngh%C4%A9a%2C%20H%C3%A0%20N%E1%BB%99i"},{"name":"COI Cafe","address":"104 K17 Nguyễn Hiền, Hà Nội","lat":21.0008,"lng":105.8473,"amenities":["Không gian chụp ảnh"],"source":"https://khoequan.com/coi-cafe/","approximateLocation":true,"id":"hust_cafe_more_10","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Thông tin theo nguồn tham khảo; hãy xác nhận tiện ích và vị trí trước khi đến.","maps":"https://www.google.com/maps/search/?api=1&query=COI%20Cafe%2C%20104%20K17%20Nguy%E1%BB%85n%20Hi%E1%BB%81n%2C%20H%C3%A0%20N%E1%BB%99i"},{"name":"Gạch càfé","address":"101 K2 ngõ 48 Tạ Quang Bửu, Hà Nội","lat":21.0008,"lng":105.8488,"amenities":["Học và làm việc"],"source":"https://foodreview.vn/restaurant/gach-cafe-quan-teruewdi8wji","approximateLocation":true,"id":"hust_cafe_more_11","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Thông tin theo nguồn tham khảo; hãy xác nhận tiện ích và vị trí trước khi đến.","maps":"https://www.google.com/maps/search/?api=1&query=G%E1%BA%A1ch%20c%C3%A0f%C3%A9%2C%20101%20K2%20ng%C3%B5%2048%20T%E1%BA%A1%20Quang%20B%E1%BB%ADu%2C%20H%C3%A0%20N%E1%BB%99i"},{"name":"Hầm Trú Ẩn – Nguyễn Hiền","address":"101 K17 Nguyễn Hiền, Hà Nội","lat":21.0008,"lng":105.8473,"amenities":["Gửi xe thuận tiện"],"source":"https://www.momo.vn/page/9837163","approximateLocation":true,"id":"hust_cafe_more_12","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Thông tin theo nguồn tham khảo; hãy xác nhận tiện ích và vị trí trước khi đến.","maps":"https://www.google.com/maps/search/?api=1&query=H%E1%BA%A7m%20Tr%C3%BA%20%E1%BA%A8n%20%E2%80%93%20Nguy%E1%BB%85n%20Hi%E1%BB%81n%2C%20101%20K17%20Nguy%E1%BB%85n%20Hi%E1%BB%81n%2C%20H%C3%A0%20N%E1%BB%99i"},{"name":"Gàson Café","address":"109 K9 Nguyễn Hiền, Hà Nội","lat":21.0005,"lng":105.8468,"amenities":[],"source":"https://www.viet-biz.com/g%C3%A0son-caf%C3%A9-c%C3%A0-ph%C3%AA-rang-xay-090-212-92-97","approximateLocation":true,"id":"hust_cafe_more_13","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Thông tin theo nguồn tham khảo; hãy xác nhận tiện ích và vị trí trước khi đến.","maps":"https://www.google.com/maps/search/?api=1&query=G%C3%A0son%20Caf%C3%A9%2C%20109%20K9%20Nguy%E1%BB%85n%20Hi%E1%BB%81n%2C%20H%C3%A0%20N%E1%BB%99i"},{"name":"Pháo Cafe","address":"105 K12 Nguyễn Hiền, Hà Nội","lat":21.0008,"lng":105.8473,"amenities":[],"source":"https://diadiem247.com/ha-noi/phao-cafe-nguyen-hien-l106338.html","approximateLocation":true,"id":"hust_cafe_more_14","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Thông tin theo nguồn tham khảo; hãy xác nhận tiện ích và vị trí trước khi đến.","maps":"https://www.google.com/maps/search/?api=1&query=Ph%C3%A1o%20Cafe%2C%20105%20K12%20Nguy%E1%BB%85n%20Hi%E1%BB%81n%2C%20H%C3%A0%20N%E1%BB%99i"},{"name":"The Copa","address":"65 Trần Đại Nghĩa, Hà Nội","lat":21.0065,"lng":105.8458,"amenities":[],"source":"https://mytour.vn/vi/blog/bai-viet/top-9-quan-ca-phe-dep-nhat-khu-vuc-dai-hoc-kinh-te-quoc-dan.html","approximateLocation":true,"id":"hust_cafe_more_15","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Thông tin theo nguồn tham khảo; hãy xác nhận tiện ích và vị trí trước khi đến.","maps":"https://www.google.com/maps/search/?api=1&query=The%20Copa%2C%2065%20Tr%E1%BA%A7n%20%C4%90%E1%BA%A1i%20Ngh%C4%A9a%2C%20H%C3%A0%20N%E1%BB%99i"},{"name":"Aha Cafe – Lê Thanh Nghị","address":"59 Lê Thanh Nghị, Hà Nội","lat":21.0025,"lng":105.8478,"amenities":["Học và làm việc"],"source":"https://lofita.vn/vi/top-6-quan-cafe-ngon-view-dep-cuc-chill-tai-tran-dai-nghia-quan-hai-ba-trung-ha-noi-a92.html","approximateLocation":true,"id":"hust_cafe_more_16","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Thông tin theo nguồn tham khảo; hãy xác nhận tiện ích và vị trí trước khi đến.","maps":"https://www.google.com/maps/search/?api=1&query=Aha%20Cafe%20%E2%80%93%20L%C3%AA%20Thanh%20Ngh%E1%BB%8B%2C%2059%20L%C3%AA%20Thanh%20Ngh%E1%BB%8B%2C%20H%C3%A0%20N%E1%BB%99i"},{"name":"Cà Phê Ông Bầu","address":"155 Trần Đại Nghĩa, Hà Nội","lat":21.0012,"lng":105.8454,"amenities":[],"source":"https://mytour.vn/vi/blog/bai-viet/top-9-quan-ca-phe-dep-nhat-khu-vuc-dai-hoc-kinh-te-quoc-dan.html","approximateLocation":true,"id":"hust_cafe_more_17","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Thông tin theo nguồn tham khảo; hãy xác nhận tiện ích và vị trí trước khi đến.","maps":"https://www.google.com/maps/search/?api=1&query=C%C3%A0%20Ph%C3%AA%20%C3%94ng%20B%E1%BA%A7u%2C%20155%20Tr%E1%BA%A7n%20%C4%90%E1%BA%A1i%20Ngh%C4%A9a%2C%20H%C3%A0%20N%E1%BB%99i"},{"name":"July Coffee","address":"200 Trần Đại Nghĩa, Hà Nội","lat":21.0002,"lng":105.8457,"amenities":["Không gian chụp ảnh"],"source":"https://brandtops.org/vi/du-lich/kham-pha-8-quan-cafe-dep-nhat-pho-tran-dai-nghia-ha-noi-brandtops","approximateLocation":true,"id":"hust_cafe_more_18","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Thông tin theo nguồn tham khảo; hãy xác nhận tiện ích và vị trí trước khi đến.","maps":"https://www.google.com/maps/search/?api=1&query=July%20Coffee%2C%20200%20Tr%E1%BA%A7n%20%C4%90%E1%BA%A1i%20Ngh%C4%A9a%2C%20H%C3%A0%20N%E1%BB%99i"},{"name":"Cà Phê Góc Phố","address":"71 Trần Đại Nghĩa, Hà Nội","lat":21.0065,"lng":105.8458,"amenities":[],"source":"https://brandtops.org/vi/du-lich/kham-pha-8-quan-cafe-dep-nhat-pho-tran-dai-nghia-ha-noi-brandtops","approximateLocation":true,"id":"hust_cafe_more_19","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Thông tin theo nguồn tham khảo; hãy xác nhận tiện ích và vị trí trước khi đến.","maps":"https://www.google.com/maps/search/?api=1&query=C%C3%A0%20Ph%C3%AA%20G%C3%B3c%20Ph%E1%BB%91%2C%2071%20Tr%E1%BA%A7n%20%C4%90%E1%BA%A1i%20Ngh%C4%A9a%2C%20H%C3%A0%20N%E1%BB%99i"},{"name":"Nhà Bình An","address":"114 Trần Đại Nghĩa, Hà Nội","lat":21.0025,"lng":105.8449,"amenities":[],"source":"https://brandtops.org/vi/du-lich/kham-pha-8-quan-cafe-dep-nhat-pho-tran-dai-nghia-ha-noi-brandtops","approximateLocation":true,"id":"hust_cafe_more_20","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Thông tin theo nguồn tham khảo; hãy xác nhận tiện ích và vị trí trước khi đến.","maps":"https://www.google.com/maps/search/?api=1&query=Nh%C3%A0%20B%C3%ACnh%20An%2C%20114%20Tr%E1%BA%A7n%20%C4%90%E1%BA%A1i%20Ngh%C4%A9a%2C%20H%C3%A0%20N%E1%BB%99i"},{"name":"Minh Nguyên Coffee","address":"3/121 Lê Thanh Nghị, Hà Nội","lat":21.0004,"lng":105.8482,"amenities":["Không gian chụp ảnh"],"source":"https://danhsach.top/top-10-quan-cafe-lang-man-nhat-o-ha-noi-danh-cho-cac-cap-doi-ngay-valentine-14-2/","approximateLocation":true,"id":"hust_cafe_more_21","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Thông tin theo nguồn tham khảo; hãy xác nhận tiện ích và vị trí trước khi đến.","maps":"https://www.google.com/maps/search/?api=1&query=Minh%20Nguy%C3%AAn%20Coffee%2C%203%2F121%20L%C3%AA%20Thanh%20Ngh%E1%BB%8B%2C%20H%C3%A0%20N%E1%BB%99i"},{"name":"Lassi Café","address":"5 Trần Đại Nghĩa, Hà Nội","lat":21.0065,"lng":105.8458,"amenities":[],"source":"https://www.lifelink.vn/brand/lassi-cafe-p8821","approximateLocation":true,"id":"hust_cafe_more_22","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Thông tin theo nguồn tham khảo; hãy xác nhận tiện ích và vị trí trước khi đến.","maps":"https://www.google.com/maps/search/?api=1&query=Lassi%20Caf%C3%A9%2C%205%20Tr%E1%BA%A7n%20%C4%90%E1%BA%A1i%20Ngh%C4%A9a%2C%20H%C3%A0%20N%E1%BB%99i"},{"name":"Cafe Chế","address":"167–169 Trần Đại Nghĩa, Hà Nội","lat":21.0005,"lng":105.84535,"amenities":[],"source":"https://hanoi.worldplaces.me/review/105552255-cafe-che-167-169-tran-dai-nghia.html","approximateLocation":false,"id":"hust_cafe_more_23","cuisine":"Cà phê","isCafe":true,"emoji":"☕","price":null,"priceRange":"Chưa xác nhận","priceEstimated":true,"hours":"","dish":"Cà phê, trà","reviews":[],"rating":null,"note":"Thông tin theo nguồn tham khảo; hãy xác nhận tiện ích và vị trí trước khi đến.","maps":"https://www.google.com/maps/search/?api=1&query=Cafe%20Ch%E1%BA%BF%2C%20167%E2%80%93169%20Tr%E1%BA%A7n%20%C4%90%E1%BA%A1i%20Ngh%C4%A9a%2C%20H%C3%A0%20N%E1%BB%99i"}];
+const places = [...custom, ...DONG_DA_CAFES, ...MORE_CAFES, ...EXTRA_CAFES, ...HUST_RESEARCH, ...HUST_PLACES, ...DEFAULT_RESTAURANTS, ...CAFE_PLACES, ...NGA_TU_SO_PLACES];
+const edits = safeRead("map_place_edits_v1", {});
+places.forEach(p => { if (edits[p.id]) Object.assign(p, edits[p.id]); });
+for (let i = places.length - 1; i >= 0; i--) { if (["Món Á", "Món Âu"].includes(places[i].cuisine)) places.splice(i, 1); }
+for (const p of places) { if (p.name === "Chẩn Coffee" && p.address.includes("Nguyễn Hiền") && !p.amenities.includes("Gửi xe thuận tiện")) p.amenities.push("Gửi xe thuận tiện"); }
+const isCoffee = p => p.isCafe || p.cuisine === "Cà phê";
+const state = { center: [21.0053, 105.8433], radius: 2, purpose: "food", food: "all", sort: "nearest", needs: new Set(), selected: null };
+const el = (tag, cls, text) => {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+const fold = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
+const kmText = n => n.toLocaleString("vi-VN", { maximumFractionDigits: 1 }) + " km";
+const priceText = p => p.priceEstimated && p.priceRange === "Chưa xác nhận" ? "Giá chưa xác nhận" : (p.priceRange || (p.price ? p.price + "k" : "Chưa có giá"));
+const amenities = ["Ổ cắm", "Gửi xe thuận tiện", "Không gian chụp ảnh", "Học và làm việc"];
+const amenityLabel = a => ({"Ổ cắm":"Ổ điện", "Gửi xe thuận tiện":"Chỗ gửi xe"}[a] || a);
+const visibleAmenities = p => (p.amenities || []).filter(a => amenities.includes(a));
+const types = ["Phở", "Bún", "Cơm", "Mì", "Bánh mì", "Lẩu & nướng"];
+function foodKinds(p) {
+  if (Array.isArray(p.foodTags)) return p.foodTags.filter(t => types.includes(t));
+  const name = fold(p.name || "");
+  const cuisine = fold(p.cuisine || "");
+  const match = s => {
+    if (/\bbanh mi\b/.test(s)) return "Bánh mì";
+    if (/\bpho\b/.test(s)) return "Phở";
+    if (/\bbun\b/.test(s)) return "Bún";
+    if (/\bcom\b/.test(s)) return "Cơm";
+    if (/\bmi\b/.test(s)) return "Mì";
+    if (/\blau\b|\bnuong\b/.test(s)) return "Lẩu & nướng";
+    return null;
+  };
+  const byName = match(name);
+  if (byName) return [byName];
+  const exact = types.find(t => fold(t) === cuisine);
+  if (exact) return [exact];
+  if (cuisine === "nuong & lau") return ["Lẩu & nướng"];
+  return [];
+}
+$("foodType").append(new Option("Tất cả món", "all"));
+types.forEach(t => $("foodType").append(new Option(t, t)));
+let map, circle, centerMarker, handle, pins, currentMarkers = new Map();
+let draggingRadius = false;
+function distance(a, b) {
+  const rad = x => x * Math.PI / 180;
+  const dLat = rad(b[0] - a[0]), dLng = rad(b[1] - a[1]);
+  const h = Math.sin(dLat/2)**2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLng/2)**2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(Math.max(0, 1-h)));
+}
+function edgePoint() {
+  const lat = state.center[0] * Math.PI / 180;
+  const lng = state.center[1] * Math.PI / 180;
+  const d = state.radius / 6371;
+  const lat2 = Math.asin(Math.sin(lat) * Math.cos(d));
+  const lng2 = lng + Math.atan2(Math.sin(d) * Math.cos(lat), Math.cos(d) - Math.sin(lat) * Math.sin(lat2));
+  return [lat2 * 180 / Math.PI, lng2 * 180 / Math.PI];
+}
+function notice(message) {
+  $("notice").textContent = message;
+  $("notice").hidden = !message;
+  clearTimeout(notice.timer);
+  if (message) notice.timer = setTimeout(() => $("notice").hidden = true, 4500);
+}
+function icon(html, size, anchor) {
+  return L.divIcon({ className: "", html, iconSize: size, iconAnchor: anchor });
+}
+function initMap() {
+  if (typeof L === "undefined") {
+    notice("Không tải được bản đồ. Hãy kiểm tra kết nối Internet rồi tải lại trang.");
+    return;
+  }
+  map = L.map("map", { zoomControl: false }).setView(state.center, 14);
+  L.control.zoom({ position: "topright" }).addTo(map);
+  const street = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 19, attribution: "Tiles &copy; Esri"
+  });
+  const osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    subdomains: "abc", maxZoom: 19, attribution: "&copy; OpenStreetMap contributors"
+  });
+  let switched = false;
+  street.on("tileerror", () => {
+    if (!switched && map.hasLayer(street)) {
+      switched = true; map.removeLayer(street); osm.addTo(map);
+    }
+  });
+  street.addTo(map);
+  L.control.layers({ "Đường phố": street, "OpenStreetMap": osm }, null, { position: "topright" }).addTo(map);
+  circle = L.circle(state.center, { radius: state.radius * 1000, color: "#2768e8", weight: 2, dashArray: "6 6", fillOpacity: .08, interactive: false }).addTo(map);
+  centerMarker = L.marker(state.center, { draggable: true, icon: icon('<div class="center-pin"></div>', [23,23], [11,11]), zIndexOffset: 900, title: "Kéo để đổi vị trí" }).addTo(map);
+  handle = L.marker(edgePoint(), { draggable: true, icon: icon('<div class="radius-handle"></div>', [24,24], [12,12]), zIndexOffset: 800, title: "Kéo để đổi bán kính" }).addTo(map);
+  pins = L.layerGroup().addTo(map);
+  map.on("click", e => setCenter([e.latlng.lat, e.latlng.lng], false));
+  centerMarker.on("drag", e => {
+    const p = e.target.getLatLng();
+    state.center = [p.lat, p.lng]; updateCircle(); renderPlaces();
+  });
+  centerMarker.on("dragend", () => { notice("Đã đổi vị trí quét."); renderPlaces(); });
+  handle.on("dragstart", () => draggingRadius = true);
+  handle.on("drag", e => {
+    const p = e.target.getLatLng();
+    state.radius = Math.max(.2, Math.min(5, Math.round(distance(state.center, [p.lat,p.lng])*10)/10));
+    updateCircle(); renderPlaces();
+  });
+  handle.on("dragend", () => { draggingRadius = false; updateCircle(); renderPlaces(); });
+  fitArea();
+}
+function updateCircle() {
+  if (circle) circle.setLatLng(state.center).setRadius(state.radius * 1000);
+  if (centerMarker) centerMarker.setLatLng(state.center);
+  if (handle && !draggingRadius) handle.setLatLng(edgePoint());
+  $("radiusRange").value = state.radius;
+  $("radiusText").textContent = kmText(state.radius);
+}
+function fitArea() {
+  if (!map || !circle) return;
+  const mobile = innerWidth <= 760;
+  map.fitBounds(circle.getBounds(), { paddingTopLeft: [28, 75], paddingBottomRight: [28, mobile ? 80 : 45], maxZoom: 16 });
+}
+function setCenter(coords, fit) {
+  state.center = coords; state.selected = null; $("detail").hidden = true;
+  updateCircle(); renderPlaces();
+  if (fit) fitArea();
+}
+function filteredPlaces() {
+  return places.filter(p => {
+    if ($("openOnly").checked && openingStatus(p).kind !== "open") return false;
+    if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return false;
+    if (distance(state.center, [p.lat,p.lng]) > state.radius) return false;
+    if (state.purpose === "food" && isCoffee(p)) return false;
+    if (state.purpose !== "food" && !isCoffee(p)) return false;
+    if (state.purpose === "food" && state.food !== "all" && !foodKinds(p).includes(state.food)) return false;
+    const available = p.amenities || [];
+    return [...state.needs].every(n => available.some(a => fold(a) === fold(n)));
+  }).sort((a,b) => {
+    const nearest = distance(state.center,[a.lat,a.lng]) - distance(state.center,[b.lat,b.lng]);
+    if (state.sort !== "rating") return nearest;
+    const score = p => Number(reviewSummary(p).score || p.rating || automaticScore(p));
+    return score(b) - score(a) || nearest;
+  });
+}
+function renderPlaces() {
+  const list = filteredPlaces();
+  $("count").textContent = list.length + " địa điểm";
+  $("results").replaceChildren();
+  if (pins) pins.clearLayers();
+  currentMarkers.clear();
+  if (!list.some(p => p.id === state.selected)) { state.selected = null; $("detail").hidden = true; }
+  if (!list.length) {
+    $("results").append(el("p", "muted", "Chưa có quán khớp. Hãy mở rộng vòng tròn hoặc bỏ bớt bộ lọc."));
+    if (state.needs.size) {
+      const reset = el("button", "secondary", "Bỏ lọc tiện ích");
+      reset.onclick = () => { state.needs.clear(); drawNeeds(); renderPlaces(); };
+      $("results").append(reset);
+    }
+    return;
+  }
+  list.forEach(p => {
+    const d = distance(state.center, [p.lat,p.lng]);
+    const card = el("button", "result-card" + (state.selected === p.id ? " selected" : ""));
+    card.append(el("div", "card-title", (p.emoji || "📍") + " " + p.name));
+    card.append(openingBadge(p));
+    const rating = reviewSummary(p).score || p.rating;
+    card.append(el("div", "card-meta", kmText(d) + " · ★ " + (rating || automaticScore(p) + " (tự động)")));
+    card.append(el("div", "card-meta", p.address));
+    const tags = el("div", "tags");
+    visibleAmenities(p).slice(0, 3).forEach(a => tags.append(el("span", "tag", amenityLabel(a))));
+    card.append(tags); card.onclick = () => selectPlace(p, true);
+    $("results").append(card);
+    if (map && pins) {
+      const marker = L.marker([p.lat,p.lng], {
+        icon: icon('<div class="pin' + (state.selected === p.id ? ' chosen' : '') + '"><span>' + (isCoffee(p) ? '☕' : '🍜') + '</span></div>', [32,32], [16,32]),
+        title: p.name
+      }).addTo(pins);
+      marker.on("click", () => selectPlace(p, false));
+      currentMarkers.set(p.id, marker);
+    }
+  });
+}
+function reviewSummary(p) {
+  const entries = [...(reviews[p.id] || []), ...(p.reviews || [])];
+  const scores = entries.map(r => Number(r.stars)).filter(n => n >= 1 && n <= 5);
+  return { entries, score: scores.length ? (scores.reduce((a,b) => a+b,0)/scores.length).toFixed(1) : null, count: scores.length };
+}
+function automaticScore(p) {
+  // Điểm gợi ý dựa trên mức độ đầy đủ của thông tin, không phải chất lượng trải nghiệm.
+  let score = 3;
+  const features = new Set((p.amenities || []).map(fold));
+  score += Math.min(features.size, 4) * 0.25;
+  if (p.dish) score += 0.2;
+  if (p.hours && p.hours !== "Chưa xác nhận" && p.hours !== "Cần xác nhận") score += 0.2;
+  if (p.price || (p.priceRange && p.priceRange !== "Chưa xác nhận")) score += 0.2;
+  return Math.min(4.6, score).toFixed(1);
+}
+const vietnamClock = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+function openingStatus(p, now = new Date()) {
+  if (p.permanentlyClosed) return { kind: "closed", text: "Đã ngừng hoạt động" };
+  const hours = String(p.hours || "");
+  const matches = [...hours.matchAll(/(\d{1,2}):(\d{2})\s*[–—-]\s*(\d{1,2}):(\d{2})/g)];
+  const intervals = matches.map(m => [+m[1], +m[2], +m[3], +m[4]]);
+  if (!intervals.length || intervals.some(([a,b,c,d]) => a > 23 || b > 59 || c > 24 || d > 59 || (c === 24 && d !== 0))) {
+    return { kind: "unknown", text: "Chưa rõ giờ mở cửa" };
+  }
+  const parts = Object.fromEntries(vietnamClock.formatToParts(now).map(x => [x.type, x.value]));
+  const minute = Number(parts.hour) * 60 + Number(parts.minute);
+  const open = intervals.some(([a,b,c,d]) => {
+    const start = a*60+b, end = c*60+d;
+    if (start === end) return false;
+    return end > start ? minute >= start && minute < end : minute >= start || minute < end;
+  });
+  return { kind: open ? "open" : "closed", text: open ? "Đang mở · theo giờ tham khảo" : "Đang đóng · theo giờ tham khảo" };
+}
+function openingBadge(p) {
+  const status = openingStatus(p);
+  const badge = el("span", "tag opening-" + status.kind, status.text);
+  badge.style.color = status.kind === "open" ? "#116149" : status.kind === "closed" ? "#973c24" : "#536665";
+  badge.style.background = status.kind === "open" ? "#dcefe6" : status.kind === "closed" ? "#fbe8de" : "#e9eeee";
+  return badge;
+}
+function placeAssessment(p) {
+  const coffee = isCoffee(p);
+  const points = [];
+  if (coffee) {
+    const features = visibleAmenities(p);
+    if (features.includes("Học và làm việc")) points.push("Có thông tin phù hợp để học hoặc làm việc.");
+    if (features.includes("Không gian chụp ảnh")) points.push("Có không gian được ghi nhận phù hợp chụp ảnh.");
+    if (features.includes("Ổ cắm")) points.push("Có thông tin về ổ điện.");
+    if (!points.length) points.push("Có thể cân nhắc khi muốn uống cà phê hoặc trà.");
+  } else {
+    if (p.dish) points.push("Món được ghi nhận là " + p.dish.replace(/[.!?]+$/, "") + ".");
+    else if (p.cuisine) points.push("Thuộc nhóm " + p.cuisine + ".");
+    else points.push("Có thể xem địa điểm này trong danh sách quanh bạn.");
+  }
+  if ((p.amenities || []).includes("Gửi xe thuận tiện")) points.push("Có thông tin về chỗ gửi xe.");
+  if (p.priceRange && p.priceRange !== "Chưa xác nhận") points.push("Giá tham khảo " + p.priceRange + ".");
+  return points.join(" ");
+}
+function selectPlace(p, pan) {
+  state.selected = p.id;
+  if (innerWidth <= 760) setPanel(false);
+  renderPlaces();
+  if (pan && map) map.panTo([p.lat,p.lng]);
+  const detail = $("detail"); detail.replaceChildren(); detail.hidden = false;
+  const head = el("div", "detail-head");
+  head.append(el("h2", "", p.name));
+  const close = el("button", "close", "×"); close.setAttribute("aria-label", "Đóng chi tiết");
+  close.onclick = () => { state.selected = null; detail.hidden = true; renderPlaces(); };
+  head.append(close); detail.append(head);
+  const statusBadge = openingBadge(p); statusBadge.id = "detailOpeningStatus"; detail.append(statusBadge);
+  const summary = reviewSummary(p);
+  const scoreText = summary.score ? "★ " + summary.score + " (" + summary.count + " nhận xét trong ứng dụng)" : p.rating ? "★ " + p.rating + " · Điểm tham khảo" : "★ " + automaticScore(p) + " · Điểm gợi ý tự động";
+  detail.append(el("p", "detail-rating", scoreText));
+  if (!summary.score && !p.rating) detail.append(el("p", "muted", "Điểm tự động dựa trên thông tin món, giá, giờ mở cửa và tiện ích hiện có. Đây chưa phải đánh giá của khách."));
+  detail.append(el("p", "muted", p.address || "Chưa có địa chỉ"));
+  const facts = [p.hours && p.hours !== "Cần xác nhận" ? p.hours : null].filter(Boolean);
+  if (facts.length) detail.append(el("p", "muted", facts.join(" · ")));
+  if (p.dish) detail.append(el("p", "muted", p.dish));
+  const tags = el("div", "tags");
+  visibleAmenities(p).forEach(a => tags.append(el("span", "tag", amenityLabel(a))));
+  if (tags.childElementCount) detail.append(tags);
+  const actions = el("div", "detail-actions");
+  const link = el("a", "primary", "Chỉ đường");
+  link.href = "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(p.name + ", " + p.address);
+  link.target = "_blank"; link.rel = "noopener noreferrer"; actions.append(link);
+  const fav = el("button", "secondary", "♡ Lưu");
+  let favs = safeRead("eat_smart_real_favs_v2", []);
+  if (favs.includes(p.id)) fav.textContent = "♥ Đã lưu";
+  fav.onclick = () => {
+    favs = safeRead("eat_smart_real_favs_v2", []);
+    favs = favs.includes(p.id) ? favs.filter(id => id !== p.id) : [...favs, p.id];
+    writeStore("eat_smart_real_favs_v2", favs);
+    fav.textContent = favs.includes(p.id) ? "♥ Đã lưu" : "♡ Lưu";
+  };
+  actions.append(fav); detail.append(actions);
+  const reviewBox = el("details", "detail-more");
+  reviewBox.append(el("summary", "", "Đánh giá" + (summary.count ? " (" + summary.count + ")" : "")));
+  const assessment = el("div", "review");
+  assessment.append(el("strong", "", "Nhận định tự động"));
+  assessment.append(el("p", "", placeAssessment(p)));
+  assessment.append(el("p", "muted", "Tổng hợp từ thông tin đang có, chưa phải trải nghiệm thực tế. Hãy xác nhận trước khi đến."));
+  detail.append(assessment);
+  const externalReviews = el("a", "", "Xem nhận xét trên Google Maps");
+  externalReviews.href = p.maps || "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(p.name + ", " + (p.address || ""));
+  externalReviews.target = "_blank"; externalReviews.rel = "noopener noreferrer";
+  const externalLine = el("p", "muted"); externalLine.append(externalReviews); reviewBox.append(externalLine);
+  reviewBox.append(el("p", "muted", "Giá tham khảo: " + priceText(p))); 
+  summary.entries.forEach(r => {
+    const row = el("div", "review");
+    row.append(el("strong", "", (r.user || "Khách") + " · " + "★".repeat(Math.max(0, Math.min(5, Math.floor(Number(r.stars) || 0))))));
+    if ((p.reviews || []).includes(r)) row.append(el("p", "muted", "Nhận xét có sẵn trong ứng dụng, chưa xác minh nguồn."));
+    if (Number(r.price) > 0) row.append(el("p", "muted", "Chi tiêu: " + Number(r.price) + "k/người")); 
+    if (r.comment) row.append(el("p", "", r.comment));
+    reviewBox.append(row);
+  });
+  if (!summary.entries.length) reviewBox.append(el("p", "muted", "Chưa có nhận xét khách được lưu trong ứng dụng."));
+  const form = el("form", "field");
+  form.append(el("label", "", "Viết đánh giá"));
+  const stars = el("select"); stars.setAttribute("aria-label", "Số sao");
+  [5,4,3,2,1].forEach(n => stars.append(new Option(n + " sao", n)));
+  const input = el("input"); input.type = "text"; input.required = true; input.placeholder = "Nhận xét của bạn"; input.setAttribute("aria-label", "Nhận xét của bạn");
+  const reviewPrice = el("input"); reviewPrice.type = "number"; reviewPrice.min = "1"; reviewPrice.max = "100000"; reviewPrice.placeholder = "Chi tiêu (k/người, tùy chọn)"; reviewPrice.setAttribute("aria-label", "Chi tiêu nghìn đồng mỗi người");
+  const submit = el("button", "secondary", "Lưu đánh giá"); submit.type = "submit";
+  form.append(stars, input, reviewPrice, submit);
+  form.onsubmit = e => {
+    e.preventDefault();
+    const comment = input.value.trim(); if (!comment) return;
+    if (!reviews[p.id]) reviews[p.id] = [];
+    reviews[p.id].unshift({ user: "Bạn", stars: Number(stars.value), comment, price: Number(reviewPrice.value) || null, date: "Vừa xong" });
+    writeStore("eat_smart_user_reviews_v2", reviews);
+    selectPlace(p, false);
+    $("detail").querySelector("details").open = true;
+  };
+  reviewBox.append(form); detail.append(reviewBox);
+  const more = el("details", "detail-more");
+  more.append(el("summary", "", "Thông tin khác"));
+  if (p.note) more.append(el("p", "muted", p.note));
+  if (p.approximateLocation) more.append(el("p", "muted", "Vị trí ghim gần đúng."));
+  if (p.source || p.maps) {
+    const sources = el("p", "muted");
+    if (p.source) { const a = el("a", "", "Nguồn tham khảo"); a.href = p.source; a.target = "_blank"; a.rel = "noopener noreferrer"; sources.append(a); }
+    if (p.maps) { if (p.source) sources.append(" · "); const a = el("a", "", "Google Maps"); a.href = p.maps; a.target = "_blank"; a.rel = "noopener noreferrer"; sources.append(a); }
+    more.append(sources);
+  }
+  const edit = el("button", "secondary", "Cập nhật thông tin"); edit.onclick = () => openEdit(p);
+  more.append(edit); detail.append(more);
+  detail.scrollTop = 0;
+}
+function drawNeeds() {
+  $("amenities").replaceChildren();
+  amenities.forEach(a => {
+    const b = el("button", "chip" + (state.needs.has(a) ? " active" : ""), amenityLabel(a));
+    b.setAttribute("aria-pressed", String(state.needs.has(a)));
+    b.onclick = () => {
+      if (state.needs.has(a)) state.needs.delete(a); else state.needs.add(a);
+      drawNeeds(); renderPlaces();
+    };
+    $("amenities").append(b);
+  });
+}
+let editing = null;
+function openEdit(place) {
+  editing = place || null;
+  $("editTitle").textContent = place ? "Cập nhật quán" : "Thêm quán";
+  $("editName").value = place?.name || "";
+  $("editAddress").value = place?.address || "";
+  const currentType = place ? (isCoffee(place) ? "Cà phê" : (foodKinds(place)[0] || place.cuisine || "Món Việt")) : null;
+  const editTypes = [...new Set([...types, "Cà phê", ...(currentType ? [currentType] : [])])];
+  $("editType").replaceChildren(...editTypes.map(t => new Option(t,t)));
+  $("editType").value = currentType || (state.purpose === "food" ? types[0] : "Cà phê");
+  $("editPrice").value = place?.price || "";
+  $("editHours").value = place?.hours && place.hours !== "Chưa xác nhận" ? place.hours : "";
+  $("editClosed").checked = Boolean(place?.permanentlyClosed);
+  $("editAmenities").replaceChildren();
+  amenities.forEach(a => {
+    const label = el("label");
+    const box = el("input"); box.type = "checkbox"; box.value = a;
+    box.checked = (place?.amenities || []).includes(a);
+    label.append(box, document.createTextNode(amenityLabel(a))); $("editAmenities").append(label);
+  });
+  $("editDialog").showModal();
+}
+$("addPlace").onclick = () => openEdit(null);
+$("cancelEdit").onclick = () => $("editDialog").close();
+$("editForm").onsubmit = e => {
+  e.preventDefault();
+  const cuisine = $("editType").value;
+  const price = Number($("editPrice").value) || null;
+  const fields = {
+    name: $("editName").value.trim(), address: $("editAddress").value.trim(),
+    cuisine, isCafe: cuisine === "Cà phê", price,
+    priceRange: price ? price + "k" : "Chưa xác nhận", priceEstimated: false,
+    hours: $("editHours").value.trim() || "Chưa xác nhận",
+    permanentlyClosed: $("editClosed").checked,
+    amenities: [...$("editAmenities").querySelectorAll("input:checked")].map(x => x.value)
+  };
+  if (!fields.name || !fields.address) return;
+  if (editing) {
+    Object.assign(editing, fields); edits[editing.id] = fields;
+    writeStore("map_place_edits_v1", edits);
+  } else {
+    const place = { ...fields, id: "map_" + Date.now(), lat: state.center[0], lng: state.center[1],
+      emoji: cuisine === "Cà phê" ? "☕" : "🍜", approximateLocation: true, reviews: [] };
+    custom.unshift(place); places.unshift(place);
+    writeStore("eat_smart_real_custom_v2", custom);
+  }
+  $("editDialog").close(); renderPlaces(); notice("Đã lưu thông tin quán.");
+  if (editing && state.selected === editing.id) selectPlace(editing, false);
+};
+function setPanel(expanded) {
+  $("panel").classList.toggle("collapsed", !expanded);
+  $("panelToggle").textContent = expanded ? "Thu gọn" : "Bộ lọc";
+  $("panelToggle").setAttribute("aria-expanded", String(expanded));
+  if (map) setTimeout(() => map.invalidateSize(), 50);
+}
+$("panelToggle").onclick = () => setPanel($("panel").classList.contains("collapsed"));
+$("purposes").onclick = e => {
+  const b = e.target.closest("[data-purpose]"); if (!b) return;
+  state.purpose = b.dataset.purpose; state.needs.clear(); state.selected = null;
+  $("detail").hidden = true;
+  document.querySelectorAll("[data-purpose]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  $("foodField").hidden = state.purpose !== "food";
+  $("amenityField").hidden = state.purpose === "food";
+  drawNeeds(); renderPlaces();
+};
+$("foodType").onchange = e => { state.food = e.target.value; renderPlaces(); };
+$("sortOrder").onchange = e => { state.sort = e.target.value; renderPlaces(); };
+$("openOnly").onchange = () => renderPlaces();
+$("radiusRange").oninput = e => { state.radius = Number(e.target.value); updateCircle(); renderPlaces(); };
+$("radiusRange").onchange = fitArea;
+$("recenter").onclick = fitArea;
+$("gps").onclick = () => {
+  if (!navigator.geolocation) { notice("Trình duyệt không hỗ trợ GPS."); return; }
+  notice("Đang lấy vị trí GPS…");
+  navigator.geolocation.getCurrentPosition(pos => {
+    setCenter([pos.coords.latitude, pos.coords.longitude], true); notice("Đã dùng vị trí GPS.");
+  }, () => notice("Không lấy được GPS. Hãy cho phép vị trí hoặc chạm bản đồ để chọn."), { timeout: 12000, maximumAge: 60000 });
+};
+if (innerWidth <= 760) setPanel(false);
+drawNeeds(); initMap(); renderPlaces();
+let openingSignature = places.map(p => openingStatus(p).kind).join(",");
+setInterval(() => {
+  const next = places.map(p => openingStatus(p).kind).join(",");
+  if (next === openingSignature) return;
+  openingSignature = next;
+  renderPlaces();
+  const selected = places.find(p => p.id === state.selected);
+  const badge = $("detailOpeningStatus");
+  if (selected && badge) badge.replaceWith(Object.assign(openingBadge(selected), { id: "detailOpeningStatus" }));
+}, 30000);
+</script>
+</body>
+</html>
